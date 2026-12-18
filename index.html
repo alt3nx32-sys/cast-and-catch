@@ -968,6 +968,60 @@
       let lastGateToastAt = 0;
 
       let particles = [];
+
+      let ambientParticles = [];
+      let bobberRipples = [];
+      let walkPhase = 0;
+
+      function spawnEventAmbientParticles(dt, nowSec) {
+        const ev = state.activeEvent || 'clear';
+        if (ev === 'clear') return;
+        const viewW = stageWrap.clientWidth / VIEW_ZOOM;
+        const viewH = stageWrap.clientHeight / VIEW_ZOOM;
+        const count = ev === 'storm' ? 4 : 2;
+        for (let i = 0; i < count; i++) {
+          if (ambientParticles.length > 140) break;
+          const x = cam.x + Math.random() * viewW;
+          const y = cam.y + Math.random() * viewH;
+          if (ev === 'starfall') {
+            ambientParticles.push({ kind: 'meteor', x, y, vx: -155 - Math.random() * 70, vy: 125 + Math.random() * 55, r: 1.8, color: '#a5b4fc', life: 0.65, maxLife: 0.65 });
+          } else if (ev === 'aurora') {
+            ambientParticles.push({ kind: 'aurora', x, y, vx: 12 + Math.random() * 14, vy: -8 - Math.random() * 6, r: 3.2, color: Math.random() < 0.5 ? '#22d3ee' : '#34d399', life: 1.4, maxLife: 1.4 });
+          } else if (ev === 'eclipse') {
+            ambientParticles.push({ kind: 'spark', x, y, vx: (Math.random() - 0.5) * 18, vy: -22 - Math.random() * 14, r: 1.6, color: '#c084fc', life: 1.1, maxLife: 1.1 });
+          } else if (ev === 'storm') {
+            ambientParticles.push({ kind: 'rain', x, y, vx: -95, vy: 280, r: 1.2, color: '#7dd3fc', life: 0.45, maxLife: 0.45 });
+          } else if (ev === 'blood_moon') {
+            ambientParticles.push({ kind: 'ember', x, y, vx: (Math.random() - 0.5) * 26, vy: -34 - Math.random() * 20, r: 1.9, color: '#fb7185', life: 0.95, maxLife: 0.95 });
+          }
+        }
+        ambientParticles = ambientParticles.filter((p) => {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          return p.life > 0;
+        });
+      }
+
+      function updateBobberRipples(dt) {
+        if (fishing.phase !== 'idle' && Math.random() < dt * 3.2) {
+          bobberRipples.push({
+            x: fishing.bobberX,
+            y: fishing.bobberY,
+            r: 4.5,
+            maxR: fishing.phase === 'bite' ? 20 : 14,
+            color: fishing.phase === 'bite' ? 'rgba(239, 68, 68, 0.7)' : 'rgba(186, 230, 253, 0.55)',
+            life: 0.85,
+            maxLife: 0.85
+          });
+        }
+        bobberRipples = bobberRipples.filter((rp) => {
+          rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 4.5);
+          rp.life -= dt;
+          return rp.life > 0;
+        });
+      }
+
       let floatingTexts = [];
       let chatMessages = [];
       const remotePlayers = new Map();
@@ -1447,6 +1501,17 @@
           if (msg.type === 'world_time' && typeof msg.dayTime === 'number') {
             sharedWorldTime = true;
             state.dayTime = ((msg.dayTime % 1) + 1) % 1;
+          } else if (msg.type === 'world_event' && typeof msg.eventId === 'string') {
+            const evId = WEATHER_EVENTS[msg.eventId] ? msg.eventId : 'clear';
+            state.activeEvent = evId;
+            const evObj = WEATHER_EVENTS[evId];
+            if (evId !== 'clear') {
+              showToast(`⚡ EVENT: ${state.lang === 'en' ? evObj.nameEn : evObj.name} (${evObj.mult}x)`, 3600);
+              playTone(920, 0.18, 'triangle', 0.08);
+            } else {
+              showToast('Event pogodowy dobiegł końca.', 2200);
+            }
+            renderHud();
           } else if (msg.type === 'players_list' && Array.isArray(msg.players)) {
             if (typeof msg.dayTime === 'number') {
               sharedWorldTime = true;
@@ -2825,72 +2890,125 @@
 
       function drawRodVisual(baseX, baseY, angle, rodObj, bobberX = null, bobberY = null, isBite = false, castLift = 0) {
         const rod = rodObj || RODS.field;
-        const len = 15 + (rod.power || 1) * 0.45;
+        const pwr = rod.power || 1;
+        const len = 17 + pwr * 0.55;
         const tipX = baseX + Math.cos(angle - castLift * 0.65) * len;
-        const tipY = baseY + Math.sin(angle - castLift * 0.65) * len - castLift * 8;
-        const midX = (baseX + tipX) * 0.5 + Math.cos(angle - Math.PI * 0.5) * 1.6;
-        const midY = (baseY + tipY) * 0.5 + Math.sin(angle - Math.PI * 0.5) * 1.6 - 1.2;
+        const tipY = baseY + Math.sin(angle - castLift * 0.65) * len - castLift * 9;
+        const midX = (baseX + tipX) * 0.5 + Math.cos(angle - Math.PI * 0.5) * 2.2;
+        const midY = (baseY + tipY) * 0.5 + Math.sin(angle - Math.PI * 0.5) * 2.2 - 1.6;
 
         ctx.save();
-        // Rękojeść wędki
-        const gripX = baseX + Math.cos(angle) * 4.5;
-        const gripY = baseY + Math.sin(angle) * 4.5;
-        ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 2.6;
+        // Cień wędki
+        ctx.strokeStyle = 'rgba(2, 6, 23, 0.35)';
+        ctx.lineWidth = 3.2;
         ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(baseX + 1.5, baseY + 2.5);
+        ctx.lineTo(tipX + 1.5, tipY + 2.5);
+        ctx.stroke();
+
+        // Korkowa / karbonowa rękojeść
+        const gripX = baseX + Math.cos(angle) * 5.2;
+        const gripY = baseY + Math.sin(angle) * 5.2;
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 3.2;
         ctx.beginPath();
         ctx.moveTo(baseX, baseY);
         ctx.lineTo(gripX, gripY);
         ctx.stroke();
 
-        // Blank wędki w kolorze wędki
+        // Glow blanku dla mocniejszych wędek
+        if (pwr >= 6) {
+          ctx.shadowColor = rod.color || '#38bdf8';
+          ctx.shadowBlur = 7;
+        }
         ctx.strokeStyle = rod.color || '#cbd5e1';
-        ctx.lineWidth = 1.9;
+        ctx.lineWidth = pwr >= 8 ? 2.5 : 2.0;
         ctx.beginPath();
         ctx.moveTo(gripX, gripY);
         ctx.quadraticCurveTo(midX, midY, tipX, tipY);
         ctx.stroke();
+        ctx.shadowBlur = 0;
 
-        // Końcówka / szczytówka
-        ctx.fillStyle = '#f8fafc';
+        // Przelotki wzdłuż blanku
+        for (const tFrac of [0.35, 0.68]) {
+          const rx = gripX + (tipX - gripX) * tFrac;
+          const ry = gripY + (tipY - gripY) * tFrac - 0.8;
+          ctx.fillStyle = '#e2e8f0';
+          ctx.beginPath();
+          ctx.arc(rx, ry, 1.05, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Szczytówka
+        ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(tipX, tipY, 1.5, 0, Math.PI * 2);
+        ctx.arc(tipX, tipY, 1.8, 0, Math.PI * 2);
         ctx.fill();
 
-        // Kołowrotek
-        ctx.fillStyle = '#334155';
+        // Kołowrotek z akcentem
+        ctx.fillStyle = '#1e293b';
         ctx.beginPath();
-        ctx.arc(gripX, gripY - 1.5, 2.2, 0, Math.PI * 2);
+        ctx.arc(gripX, gripY - 1.8, 2.8, 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = rod.color || '#94a3b8';
+        ctx.lineWidth = 1;
+        ctx.stroke();
 
         if (bobberX !== null && bobberY !== null) {
-          ctx.strokeStyle = 'rgba(241, 245, 249, 0.78)';
-          ctx.lineWidth = 1.1;
+          ctx.strokeStyle = 'rgba(248, 250, 252, 0.82)';
+          ctx.lineWidth = 1.15;
           ctx.beginPath();
           ctx.moveTo(tipX, tipY);
           ctx.lineTo(bobberX, bobberY);
           ctx.stroke();
 
+          // Pierścień fali na wodzie
+          ctx.strokeStyle = isBite ? 'rgba(239, 68, 68, 0.75)' : 'rgba(125, 211, 252, 0.55)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(bobberX, bobberY, isBite ? 8.5 : 6.2, 0, Math.PI * 2);
+          ctx.stroke();
+
           ctx.fillStyle = isBite ? '#ef4444' : '#f97316';
           ctx.beginPath();
-          ctx.arc(bobberX, bobberY, 4.5, 0, Math.PI * 2);
+          ctx.arc(bobberX, bobberY, 4.7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(bobberX - 1.1, bobberY - 1.2, 1.4, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
       }
 
       function drawCharacterEntity(x, y, radius, nick, levelVal, skin, rodObj = RODS.field, rodAngle = null, bobberX = null, bobberY = null, isBite = false, castLift = 0, titleLabel = '') {
+        const col = skin?.color || '#38bdf8';
+        ctx.save();
+
+        // Cień pod postacią
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(x, y + radius * 0.85, radius * 1.05, radius * 0.45, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Aura
         if (skin?.aura === 'glow') {
-          ctx.fillStyle = `${skin.color}33`;
+          const grad = ctx.createRadialGradient(x, y, radius * 0.4, x, y, radius + 9);
+          grad.addColorStop(0, `${col}55`);
+          grad.addColorStop(1, `${col}00`);
+          ctx.fillStyle = grad;
           ctx.beginPath();
-          ctx.arc(x, y, radius + 6, 0, Math.PI * 2);
+          ctx.arc(x, y, radius + 9, 0, Math.PI * 2);
           ctx.fill();
         } else if (skin?.aura === 'ring') {
-          ctx.strokeStyle = skin.color;
-          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([4, 3]);
           ctx.beginPath();
-          ctx.arc(x, y, radius + 5, 0, Math.PI * 2);
+          ctx.arc(x, y, radius + 6, 0, Math.PI * 2);
           ctx.stroke();
+          ctx.setLineDash([]);
         }
 
         const activeAngle = rodAngle !== null ? rodAngle : (player.facingAngle || 0);
@@ -2906,46 +3024,72 @@
           castLift
         );
 
-        ctx.fillStyle = skin?.color || '#38bdf8';
+        // Tułów / kurtka
+        ctx.fillStyle = '#1e293b';
         ctx.beginPath();
-        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.ellipse(x, y + 3.5, radius * 0.82, radius * 0.58, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.8;
+
+        // Głowa z gradientem
+        const headGrad = ctx.createRadialGradient(x - 3, y - 4, 1.5, x, y, radius + 1);
+        headGrad.addColorStop(0, '#ffffff');
+        headGrad.addColorStop(0.28, col);
+        headGrad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = headGrad;
+        ctx.beginPath();
+        ctx.arc(x, y - 1, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 1.6;
         ctx.stroke();
+
+        // Oczy patrzące w kierunku celowania
+        const lookX = Math.cos(activeAngle) * 2.4;
+        const lookY = Math.sin(activeAngle) * 1.6;
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(x - 2.6 + lookX, y - 1.5 + lookY, 1.35, 0, Math.PI * 2);
+        ctx.arc(x + 2.6 + lookX, y - 1.5 + lookY, 1.35, 0, Math.PI * 2);
+        ctx.fill();
 
         if (skin?.hat === 'cap') {
           ctx.fillStyle = '#0f172a';
           ctx.beginPath();
-          ctx.arc(x, y - 2, radius * 0.72, Math.PI, 0);
+          ctx.arc(x, y - 2.5, radius * 0.78, Math.PI, 0);
           ctx.fill();
+          ctx.fillStyle = col;
+          ctx.fillRect(x + Math.cos(activeAngle) * 3 - 4, y - 4.5, 8, 2.4);
         } else if (skin?.hat === 'crown') {
           ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#854d0e';
+          ctx.lineWidth = 0.8;
           ctx.beginPath();
-          ctx.moveTo(x - 6, y - radius + 1);
-          ctx.lineTo(x - 4, y - radius - 5);
-          ctx.lineTo(x, y - radius - 1);
-          ctx.lineTo(x + 4, y - radius - 5);
-          ctx.lineTo(x + 6, y - radius + 1);
+          ctx.moveTo(x - 6.5, y - radius + 0.5);
+          ctx.lineTo(x - 4.5, y - radius - 6);
+          ctx.lineTo(x, y - radius - 1.5);
+          ctx.lineTo(x + 4.5, y - radius - 6);
+          ctx.lineTo(x + 6.5, y - radius + 0.5);
           ctx.closePath();
           ctx.fill();
+          ctx.stroke();
         }
 
+        // Tabliczka nad avatarem
+        ctx.textAlign = 'center';
         if (titleLabel) {
           ctx.fillStyle = titleLabel === 'ADMIN' ? '#fb7185' : (titleLabel === 'OG' ? '#38bdf8' : '#fbbf24');
           ctx.font = '700 8px "JetBrains Mono", monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText(titleLabel, x, y - radius - 22);
+          ctx.fillText(titleLabel, x, y - radius - 23);
         }
 
+        const labelText = `${nick} · LV.${Math.max(1, Number(levelVal) || 1)}`;
+        ctx.font = '700 8.5px "JetBrains Mono", monospace';
+        const tw = Math.min(92, Math.max(36, ctx.measureText(labelText).width + 8));
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+        ctx.fillRect(x - tw * 0.5, y - radius - 19, tw, 11.5);
         ctx.fillStyle = '#f8fafc';
-        ctx.font = '600 9px "JetBrains Mono", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(nick, x, y - radius - 13);
-
-        ctx.fillStyle = '#e879f9';
-        ctx.font = '700 8px "JetBrains Mono", monospace';
-        ctx.fillText(`LV.${Math.max(1, Number(levelVal) || 1)}`, x, y - radius - 4);
+        ctx.fillText(labelText, x, y - radius - 10.5);
+        ctx.restore();
       }
 
       function drawGateBarrier(x, y, w, h, areaId) {
@@ -3159,7 +3303,18 @@
             ? Math.atan2(rp.fishing.bobberY - rp.y, rp.fishing.bobberX - rp.x)
             : (typeof rp.rodAngle === 'number' ? rp.rodAngle : (rp.facingAngle || 0));
           const rpRod = RODS[rp.rodId] || RODS.field;
-          drawCharacterEntity(
+          for (const rp of bobberRipples) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, rp.life / rp.maxLife);
+          ctx.strokeStyle = rp.color;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        drawCharacterEntity(
             rp.x,
             rp.y,
             9,
@@ -3176,9 +3331,12 @@
           );
         }
 
+        const movingNow = keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') || keys.has('ArrowUp') || keys.has('ArrowDown') || keys.has('ArrowLeft') || keys.has('ArrowRight');
+        if (movingNow) walkPhase += dt * 13;
+        const walkBob = movingNow ? Math.sin(walkPhase) * 1.4 : 0;
         drawCharacterEntity(
           player.x,
-          player.y,
+          player.y + walkBob,
           player.radius,
           state.nick,
           state.level,
@@ -3191,6 +3349,25 @@
           fishing.castAnim,
           getActiveTitleLabel(state.activeTitle)
         );
+
+        for (const ap of ambientParticles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, ap.life / ap.maxLife) * 0.85;
+          ctx.strokeStyle = ap.color;
+          ctx.fillStyle = ap.color;
+          if (ap.kind === 'meteor' || ap.kind === 'rain') {
+            ctx.lineWidth = ap.kind === 'meteor' ? 1.8 : 1.1;
+            ctx.beginPath();
+            ctx.moveTo(ap.x, ap.y);
+            ctx.lineTo(ap.x - ap.vx * 0.045, ap.y - ap.vy * 0.045);
+            ctx.stroke();
+          } else {
+            ctx.beginPath();
+            ctx.arc(ap.x, ap.y, ap.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
 
         for (const pt of particles) {
           ctx.globalAlpha = Math.max(0, Math.min(1, pt.life / pt.maxLife));
@@ -3226,12 +3403,35 @@
 
       let lastSec = performance.now() / 1000;
       let hudAcc = 0;
+      let autoEventTimer = 0;
 
       function tick(nowMs) {
         const nowSec = nowMs / 1000;
         const dt = Math.min(0.05, Math.max(0.001, nowSec - lastSec));
         lastSec = nowSec;
-        if (!sharedWorldTime || wsStatus !== 'online') { state.dayTime = (state.dayTime + dt / DAY_CYCLE_SECONDS) % 1; }
+        if (!sharedWorldTime || wsStatus !== 'online') {
+          const prevDt = state.dayTime;
+          state.dayTime = (state.dayTime + dt / DAY_CYCLE_SECONDS) % 1;
+          if (prevDt > 0.85 && state.dayTime < 0.2 && state.activeEvent === 'clear' && Math.random() < 0.72) {
+            const pool = Object.keys(WEATHER_EVENTS).filter((k) => k !== 'clear');
+            const picked = pool[Math.floor(Math.random() * pool.length)];
+            state.activeEvent = picked;
+            autoEventTimer = 75;
+            const evObj = WEATHER_EVENTS[picked];
+            showToast(`⚡ Po nocy pojawił się event: ${state.lang === 'en' ? evObj.nameEn : evObj.name} (${evObj.mult}x)`, 3600);
+            playTone(920, 0.18, 'triangle', 0.08);
+          }
+          if (autoEventTimer > 0 && state.activeEvent !== 'clear') {
+            autoEventTimer -= dt;
+            if (autoEventTimer <= 0) {
+              state.activeEvent = 'clear';
+              showToast('Event pogodowy wygasł.', 2000);
+            }
+          }
+        }
+
+        spawnEventAmbientParticles(dt, nowSec);
+        updateBobberRipples(dt);
 
         if (fishing.castAnim > 0) {
           fishing.castAnim = Math.max(0, fishing.castAnim - dt * 4.5);
