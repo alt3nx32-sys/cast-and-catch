@@ -3294,27 +3294,27 @@
           ctx.fillText(npcName(npc), npc.x, npc.y - 14);
         }
 
-        for (const [rpId, rp] of remotePlayers.entries()) {
-          if (!rp) continue;
-          if (selfNetId && String(rpId) === selfNetId) continue;
-          if (rp.isSelf) continue;
-          if (Math.hypot((rp.x || 0) - player.x, (rp.y || 0) - player.y) < 4 && (rp.nick || '') === state.nick) continue;
-          const fAng = rp.fishing
-            ? Math.atan2(rp.fishing.bobberY - rp.y, rp.fishing.bobberX - rp.x)
-            : (typeof rp.rodAngle === 'number' ? rp.rodAngle : (rp.facingAngle || 0));
-          const rpRod = RODS[rp.rodId] || RODS.field;
-          for (const rp of bobberRipples) {
+        for (const bRipple of bobberRipples) {
           ctx.save();
-          ctx.globalAlpha = Math.max(0, rp.life / rp.maxLife);
-          ctx.strokeStyle = rp.color;
+          ctx.globalAlpha = Math.max(0, bRipple.life / bRipple.maxLife);
+          ctx.strokeStyle = bRipple.color;
           ctx.lineWidth = 1.2;
           ctx.beginPath();
-          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.arc(bRipple.x, bRipple.y, bRipple.r, 0, Math.PI * 2);
           ctx.stroke();
           ctx.restore();
         }
 
-        drawCharacterEntity(
+        for (const [rpId, rp] of remotePlayers.entries()) {
+          if (!rp || typeof rp.x !== 'number' || typeof rp.y !== 'number') continue;
+          if (selfNetId && String(rpId) === selfNetId) continue;
+          if (rp.isSelf) continue;
+          if (Math.hypot(rp.x - player.x, rp.y - player.y) < 4 && (rp.nick || '') === state.nick) continue;
+          const fAng = rp.fishing
+            ? Math.atan2(rp.fishing.bobberY - rp.y, rp.fishing.bobberX - rp.x)
+            : (typeof rp.rodAngle === 'number' ? rp.rodAngle : (rp.facingAngle || 0));
+          const rpRod = RODS[rp.rodId] || RODS.field;
+          drawCharacterEntity(
             rp.x,
             rp.y,
             9,
@@ -3332,8 +3332,9 @@
         }
 
         const movingNow = keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') || keys.has('ArrowUp') || keys.has('ArrowDown') || keys.has('ArrowLeft') || keys.has('ArrowRight');
-        if (movingNow) walkPhase += dt * 13;
+        if (movingNow) walkPhase += 0.22;
         const walkBob = movingNow ? Math.sin(walkPhase) * 1.4 : 0;
+        if (!Number.isFinite(player.x) || !Number.isFinite(player.y)) { player.x = 9.2 * TILE; player.y = 16.5 * TILE; }
         drawCharacterEntity(
           player.x,
           player.y + walkBob,
