@@ -1,0 +1,3476 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CAST &amp; CATCH — FIXED 4 (Halt3n Admin)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #071018; color: #f1f5f9;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+    #stage-wrap { position: relative; width: 100%; height: 100%; overflow: hidden; background: #0b1924; }
+    #game-canvas {
+      display: block; width: 100%; height: 100%; cursor: crosshair;
+      transform-origin: center center; transition: transform 0.22s ease-out;
+    }
+    .glass {
+      background: rgba(10, 18, 28, 0.82);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+    .btn-pill { transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease; }
+    .btn-pill:hover { border-color: rgba(248, 250, 252, 0.42); background: rgba(30, 41, 59, 0.92); }
+    .btn-pill:active { transform: scale(0.97); }
+  </style>
+</head>
+<body>
+  <div id="stage-wrap">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Górny pasek HUD -->
+    <div class="pointer-events-none fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2">
+      <div class="pointer-events-auto glass rounded-xl px-3.5 py-2 flex flex-wrap items-center gap-3 text-xs">
+        <span class="mono font-bold tracking-wider text-sky-300">CAST &amp; CATCH</span>
+        <span class="text-slate-600">|</span>
+        <span id="hud-nick" class="mono text-[11px] font-semibold text-white">alt3n</span>
+        <span id="hud-title" class="mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-amber-200">Nowicjusz</span>
+        <span class="text-slate-600">|</span>
+        <span id="hud-lvl" class="mono text-[11px] font-bold text-fuchsia-300">LV.1 (0/100 XP)</span>
+        <span class="text-slate-600">|</span>
+        <span id="mp-badge" class="mono text-[11px] text-slate-400">OFFLINE</span>
+        <span class="text-slate-600">|</span>
+        <span id="zone-badge" class="mono text-[11px] text-emerald-300">2D · OSADA</span>
+        <span class="text-slate-600">|</span>
+        <span id="daytime-badge" class="mono text-[11px] text-amber-300">☀ DZIEŃ</span>
+      </div>
+
+      <div class="pointer-events-auto glass rounded-xl px-3.5 py-2 flex items-center gap-4 text-xs mono">
+        <div>
+          <span id="lbl-cash" class="text-slate-400">KASA</span>
+          <span id="hud-cash" class="ml-1.5 font-bold text-amber-300">$0</span>
+        </div>
+        <div>
+          <span id="lbl-cargo" class="text-slate-400">ŁADOWNIA</span>
+          <span id="hud-cargo" class="ml-1.5 font-bold text-sky-300">0 / 12</span>
+        </div>
+        <div>
+          <span id="lbl-rod" class="text-slate-400">WĘDKA</span>
+          <span id="hud-rod" class="ml-1.5 font-semibold text-emerald-300">Polowa</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Podgląd aktywnego zlecenia -->
+    <div id="quest-hud" class="pointer-events-none fixed top-16 right-3 z-20 glass rounded-xl px-3.5 py-2.5 max-w-[260px] text-xs"></div>
+
+    <!-- Drogowskaz lokacji na wyspie -->
+    <div id="compass-hud" class="pointer-events-none fixed top-16 left-3 z-20 glass rounded-xl px-3 py-2 text-[11px] mono text-slate-300 space-y-0.5 hidden sm:block">
+      <div id="compass-title" class="text-sky-300 font-bold text-[10px]">SZLAKI NA WYSPIE</div>
+      <div id="compass-swamp" class="text-lime-300">↑ N: Szepczące Bagna</div>
+      <div id="compass-canyon" class="text-cyan-300">↓ S: Kopalnia Szklanych Głębin</div>
+    </div>
+
+    <!-- Czat multiplayera -->
+    <div id="chat-panel" class="fixed bottom-20 right-3 z-20 glass rounded-2xl w-[min(88vw,290px)] overflow-hidden text-xs">
+      <div class="px-3 py-1.5 border-b border-slate-700/70 flex items-center justify-between">
+        <span id="chat-title" class="mono text-[10px] font-bold text-sky-300">CZAT</span>
+        <button id="btn-chat-toggle" type="button" class="mono text-[10px] text-slate-400 hover:text-white">_</button>
+      </div>
+      <div id="chat-body" class="p-2.5 space-y-2">
+        <div id="chat-messages" class="h-24 overflow-y-auto space-y-1 text-[11px] pr-1"></div>
+        <form id="chat-form" class="flex gap-1.5">
+          <input id="chat-input" type="text" maxlength="140" placeholder="Napisz wiadomość..." class="flex-1 min-w-0 rounded-lg bg-slate-900/90 border border-slate-700 px-2.5 py-1.5 text-[11px] text-white focus:outline-none focus:border-sky-400" />
+          <button id="chat-send-btn" type="submit" class="btn-pill px-2.5 py-1.5 rounded-lg bg-sky-500/20 border border-sky-400/45 text-sky-200 mono text-[10px] font-semibold">WYŚLIJ</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Hotbar -->
+    <div id="roblox-hotbar" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 sm:gap-2 px-2.5 py-2 rounded-2xl glass">
+      <button id="hotbar-slot-0" type="button" class="btn-pill relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-amber-500/15 border border-amber-400/55 px-1.5 py-1 flex flex-col justify-between text-left">
+        <div class="flex items-center justify-between gap-1">
+          <span class="mono text-[10px] font-bold text-amber-200">1</span>
+          <span id="hotbar-rod-dot" class="w-2 h-2 rounded-full bg-slate-200"></span>
+        </div>
+        <div id="hotbar-rod-name" class="text-[10px] sm:text-[11px] font-semibold text-white truncate leading-tight">Polowa</div>
+        <div id="hotbar-rod-stats" class="mono text-[9px] text-sky-300 truncate">S1·K2·Sz0</div>
+      </button>
+      <button id="hotbar-slot-1" type="button" class="btn-pill relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-slate-800/75 border border-slate-700/75 px-1.5 py-1 flex flex-col justify-between text-left"></button>
+      <button id="hotbar-slot-2" type="button" class="btn-pill relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-slate-800/75 border border-slate-700/75 px-1.5 py-1 flex flex-col justify-between text-left"></button>
+      <button id="hotbar-slot-3" type="button" class="btn-pill relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-slate-800/75 border border-slate-700/75 px-1.5 py-1 flex flex-col justify-between text-left"></button>
+      <button id="hotbar-slot-4" type="button" class="btn-pill relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-slate-800/75 border border-slate-700/75 px-1.5 py-1 flex flex-col justify-between text-left"></button>
+    </div>
+
+    <!-- Podpowiedź interakcji [E] -->
+    <div id="interact-prompt" class="hidden pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 z-20 glass rounded-full px-4 py-1.5 text-xs mono text-amber-200 border border-amber-300/40"></div>
+
+    <!-- Pasek minigiery -->
+    <div id="reel-minigame" class="hidden pointer-events-none fixed bottom-28 left-1/2 -translate-x-1/2 z-20 glass rounded-2xl px-4 py-3 w-[min(92vw,340px)] space-y-2 border border-sky-400/35">
+      <div class="flex items-center justify-between text-xs mono">
+        <span id="minigame-label" class="font-bold text-sky-300">BRANIE!</span>
+        <span id="minigame-hint" class="text-amber-300">LPM / [SPACJA]</span>
+      </div>
+      <div id="minigame-sub" class="text-[11px] text-slate-300">Zatnij w zielonym polu</div>
+      <div class="relative h-4 rounded-full bg-slate-900/95 border border-slate-700 overflow-hidden">
+        <div id="sweet-spot" class="absolute top-0 bottom-0 bg-emerald-500/45 border-x border-emerald-300"></div>
+        <div id="reel-marker" class="absolute top-0 bottom-0 w-1.5 -translate-x-1/2 bg-amber-300 shadow-[0_0_8px_rgba(253,224,71,0.9)]"></div>
+      </div>
+    </div>
+
+    <!-- Komunikat toast -->
+    <div id="toast" class="hidden pointer-events-none fixed top-24 left-1/2 -translate-x-1/2 z-30 glass rounded-xl px-4 py-2 text-xs mono text-slate-100 border border-slate-600/50"></div>
+
+    <!-- Menu pod zębatką -->
+    <div class="fixed bottom-3 left-3 z-20 flex flex-col items-start gap-2">
+      <div id="gear-menu" class="hidden glass rounded-2xl p-2 w-64 space-y-1.5 text-xs mono">
+        <button id="btn-main-menu" type="button" class="btn-pill w-full text-left px-3 py-2 rounded-xl bg-sky-500/15 border border-sky-400/45 text-sky-200">MAIN MENU</button>
+        <button id="btn-profile" type="button" class="btn-pill w-full text-left px-3 py-2 rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/45 text-fuchsia-200">PROFIL &amp; TYTUŁY</button>
+        <button id="btn-admin" type="button" class="hidden btn-pill w-full text-left px-3 py-2 rounded-xl bg-rose-500/20 border border-rose-400/60 text-rose-200 font-bold">ADMIN PANEL (Halt3n)</button>
+        <button id="btn-account" type="button" class="btn-pill w-full text-left px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/45 text-emerald-200">KONTO &amp; SERWER</button>
+        <button id="btn-inv" type="button" class="btn-pill w-full text-left px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-100">[Q] EKWIPUNEK</button>
+        <button id="btn-licenses" type="button" class="btn-pill w-full text-left px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/45 text-amber-200">[L] LICENCJE</button>
+        <button id="btn-bestiary" type="button" class="btn-pill w-full text-left px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700/70 text-amber-200">[B] BESTIARIUM</button>
+        <button id="btn-skin" type="button" class="btn-pill w-full text-left px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-100">NICK I SKIN</button>
+        <button id="btn-lang" type="button" class="btn-pill w-full text-left px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700/70 text-sky-200">JĘZYK / LANG: PL</button>
+        <button id="btn-sound" type="button" class="btn-pill w-full text-left px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-100">AUDIO: ON</button>
+        <button id="btn-tilt" type="button" class="btn-pill w-full text-left px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-100">WIDOK: 2D</button>
+        <button id="btn-center" type="button" class="btn-pill w-full text-left px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-100">KEEP PLAYER CENTER: ON</button>
+        <button id="btn-full" type="button" class="btn-pill w-full text-left px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700/70 text-slate-100">[F] PEŁNY EKRAN</button>
+        <button id="btn-reset" type="button" class="btn-pill w-full text-left px-3 py-2 rounded-xl bg-rose-950/60 border border-rose-500/35 text-rose-200 hover:bg-rose-900/70">RESET POSTĘPU</button>
+      </div>
+
+      <button id="btn-gear" type="button" aria-label="Opcje" class="btn-pill glass rounded-xl px-3.5 py-2.5 mono text-xs font-semibold text-slate-100 flex items-center gap-2">
+        <span class="text-sm leading-none">⚙</span>
+        <span id="lbl-gear">OPCJE</span>
+      </button>
+    </div>
+
+    <!-- Tabela graczy pod TAB -->
+    <div id="tab-scoreboard" class="hidden pointer-events-none fixed inset-0 z-30 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="glass rounded-2xl w-full max-w-2xl overflow-hidden border border-sky-400/35">
+        <div class="px-5 py-3 border-b border-slate-700/70 flex items-center justify-between">
+          <div class="mono text-xs font-bold text-sky-300">GRACZE ONLINE [TAB]</div>
+          <div id="tab-time-lbl" class="mono text-[11px] text-amber-300">☀ DZIEŃ</div>
+        </div>
+        <div class="p-4 overflow-x-auto">
+          <table class="w-full text-left text-xs mono">
+            <thead>
+              <tr class="text-slate-400 border-b border-slate-800">
+                <th class="py-1.5 pr-3">#</th>
+                <th class="py-1.5 pr-3">GRACZ</th>
+                <th class="py-1.5 pr-3">TYTUŁ</th>
+                <th class="py-1.5 pr-3">LV</th>
+                <th class="py-1.5 pr-3">STREFA</th>
+                <th class="py-1.5 text-right">ZAROBEK</th>
+              </tr>
+            </thead>
+            <tbody id="tab-scoreboard-body" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Okno modalne NPC / Ekwipunku / Licencji / Bestiarium / Profilu / Konta -->
+    <div id="npc-modal" class="hidden fixed inset-0 z-40 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="glass rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-700/70 flex items-center justify-between gap-3">
+          <div>
+            <div id="npc-modal-role" class="mono text-[10px] uppercase tracking-wider text-sky-400">STANOWISKO</div>
+            <h2 id="npc-modal-title" class="text-base font-bold text-white">Tytuł</h2>
+          </div>
+          <button id="btn-close-modal" type="button" class="btn-pill px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs mono text-slate-200">[ESC]</button>
+        </div>
+        <div id="npc-modal-body" class="p-5 overflow-y-auto space-y-3 text-xs"></div>
+      </div>
+    </div>
+
+    <!-- Ekran startowy Main Menu -->
+    <div id="main-menu-overlay" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="glass rounded-3xl w-full max-w-2xl p-6 space-y-5 border border-sky-400/25">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800 pb-4">
+          <div>
+            <div id="mm-badge" class="mono text-[10px] uppercase tracking-widest text-sky-400">EKRAN STARTOWY</div>
+            <h1 class="text-2xl font-bold tracking-tight text-white mt-0.5">CAST &amp; CATCH <span class="text-xs mono font-normal text-emerald-300">2D / 2.5D</span></h1>
+            <p id="mm-subtitle" class="text-xs text-slate-400 mt-1">Wybierz konto, serwer i wskocz na wyspę.</p>
+          </div>
+          <button id="mm-lang-btn" type="button" class="btn-pill px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs mono text-sky-200">JĘZYK / LANG: PL</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <!-- Wybór serwera -->
+          <div class="rounded-2xl bg-slate-900/75 border border-slate-800 p-4 space-y-3">
+            <div id="mm-server-title" class="mono text-[11px] font-bold text-emerald-300">WYBÓR SERWERA</div>
+            <div class="flex flex-wrap gap-1.5">
+              <button id="mm-preset-local" type="button" class="btn-pill px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 mono text-[10px] text-slate-200">Localhost:8080</button>
+              <button id="mm-preset-offline" type="button" class="btn-pill px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 mono text-[10px] text-amber-200">Offline</button>
+            </div>
+            <div>
+              <label for="mm-ws-url" id="mm-ws-label" class="block mono text-[10px] text-slate-400 mb-1">ADRES SERWERA WEBSOCKET</label>
+              <input id="mm-ws-url" type="text" placeholder="ws://localhost:8080 lub wss://..." class="w-full rounded-xl bg-slate-950/90 border border-slate-700 px-3 py-2 text-xs mono text-white focus:outline-none focus:border-sky-400" />
+            </div>
+          </div>
+
+          <!-- Logowanie / Konto -->
+          <div class="rounded-2xl bg-slate-900/75 border border-slate-800 p-4 space-y-3">
+            <div id="mm-account-title" class="mono text-[11px] font-bold text-sky-300">LOGOWANIE / KONTO</div>
+            <div>
+              <label for="mm-acc-name" id="mm-acc-name-label" class="block mono text-[10px] text-slate-400 mb-1">NAZWA KONTA</label>
+              <input id="mm-acc-name" type="text" maxlength="16" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 px-3 py-2 text-xs mono text-white focus:outline-none focus:border-sky-400" />
+            </div>
+            <div>
+              <label for="mm-acc-pin" id="mm-acc-pin-label" class="block mono text-[10px] text-slate-400 mb-1">PIN (opcjonalny)</label>
+              <input id="mm-acc-pin" type="password" maxlength="8" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 px-3 py-2 text-xs mono text-white focus:outline-none focus:border-sky-400" />
+            </div>
+            <div id="mm-saved-accounts" class="flex flex-wrap gap-1.5 pt-0.5"></div>
+          </div>
+        </div>
+
+        <div class="pt-1 flex flex-wrap items-center justify-end gap-2.5">
+          <button id="mm-play-offline" type="button" class="btn-pill px-4 py-2.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs mono font-semibold text-slate-200">GRAJ OFFLINE</button>
+          <button id="mm-enter-game" type="button" class="btn-pill px-5 py-2.5 rounded-xl bg-emerald-500/25 border border-emerald-400/60 text-xs mono font-bold text-emerald-200">WEJDŹ DO GRY</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const SAVE_KEY = 'cast_and_catch_2d_25d_v2';
+      const ACCOUNTS_KEY = 'cast_and_catch_accounts_v1';
+      const WS_URL_KEY = 'cast_and_catch_ws_url_v1';
+
+      const COLS = 52;
+      const ROWS = 34;
+      const TILE = 34;
+      const VIEW_ZOOM = 2.55;
+      const DAY_CYCLE_SECONDS = 160;
+      const SPEED_UPGRADE_STEP = 18;
+
+      const MAX_CPS_LIMIT = 7;
+      const CPS_WINDOW_MS = 1000;
+      const ANTICHEAT_PENALTY_MS = 1400;
+
+      const SKIN_COLORS = ['#38bdf8', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#fb7185'];
+      const SKIN_HATS = ['none', 'cap', 'crown'];
+      const SKIN_AURAS = ['none', 'glow', 'ring'];
+
+      const LICENSES = {
+        sea_pass: {
+          id: 'sea_pass',
+          name: 'Licencja Morska',
+          nameEn: 'Sea License',
+          price: 220,
+          minLevel: 10,
+          desc: 'Otwiera przejście na wschodni brzeg Morza i Pomost Morski.',
+          descEn: 'Unlocks passage to the eastern Sea shore and Sea Pier.'
+        },
+        swamp_pass: {
+          id: 'swamp_pass',
+          name: 'Licencja Bagienna',
+          nameEn: 'Swamp License',
+          price: 540,
+          minLevel: 20,
+          desc: 'Otwiera północny szlak do Szepczących Bagien.',
+          descEn: 'Unlocks the northern trail to Whispering Swamp.'
+        },
+        canyon_pass: {
+          id: 'canyon_pass',
+          name: 'Licencja Głębinowa',
+          nameEn: 'Deeps License',
+          price: 1150,
+          minLevel: 30,
+          desc: 'Otwiera południowy szlak do Kopalni Szklanych Głębin.',
+          descEn: 'Unlocks the southern trail to Glass Deeps Mine.'
+        }
+      };
+
+      const AREA_ACCESS = {
+        sea: {
+          id: 'sea',
+          name: 'Morze i Pomost',
+          nameEn: 'Sea & Pier',
+          minLevel: 10,
+          requiredQuestIndex: 1,
+          licenseId: 'sea_pass'
+        },
+        swamp: {
+          id: 'swamp',
+          name: 'Szepczące Bagna',
+          nameEn: 'Whispering Swamp',
+          minLevel: 20,
+          requiredQuestIndex: 2,
+          licenseId: 'swamp_pass'
+        },
+        canyon: {
+          id: 'canyon',
+          name: 'Kopalnia Szklanych Głębin',
+          nameEn: 'Glass Deeps Mine',
+          minLevel: 30,
+          requiredQuestIndex: 3,
+          licenseId: 'canyon_pass'
+        }
+      };
+
+      const I18N = {
+        pl: {
+          gear: 'OPCJE', cash: 'KASA', cargo: 'ŁADOWNIA', rod: 'WĘDKA',
+          langBtn: 'JĘZYK / LANG: PL', langSwitched: 'Zmieniono język na Polski.',
+          invBtn: '[Q] EKWIPUNEK', licBtn: '[L] LICENCJE', bestiaryBtn: '[B] BESTIARIUM', skinBtn: 'NICK I SKIN',
+          soundOn: 'AUDIO: ON', soundOff: 'AUDIO: OFF', view2d: 'WIDOK: 2D', view25d: 'WIDOK: 2.5D',
+          centerOn: 'KEEP PLAYER CENTER: ON', centerOff: 'KEEP PLAYER CENTER: OFF',
+          fullBtn: '[F] PEŁNY EKRAN', resetBtn: 'RESET POSTĘPU',
+          compassTitle: 'SZLAKI NA WYSPIE',
+          compassSwamp: '↑ N: Szepczące Bagna',
+          compassCanyon: '↓ S: Kopalnia Szklanych Głębin',
+          day: '☀ DZIEŃ', dawn: '🌅 ŚWIT', dusk: '🌇 ZMIERZCH', night: '🌙 NOC',
+          zoneVillage: 'OSADA', zoneLake: 'JEZIORKO', zoneSea: 'MORZE', zoneSeaPier: 'POMOST MORSKI',
+          zoneSwamp: 'SZEPCZĄCE BAGNA', zoneCanyon: 'KOPALNIA GŁĘBIN',
+          talkPrompt: '[E] Rozmawiaj: {name} ({role})',
+          questActive: 'AKTYWNE ZLECENIE', questAllDone: 'Wszystkie zlecenia ukończone!',
+          noSpace: 'Ładownia pełna! Sprzedaj łupy u kupca.',
+          aimWater: 'Celuj w wodę (jeziorko, morze, bagno lub szklany basen).',
+          castBlocked: 'Coś blokuje rzut po drodze!',
+          caught: 'Złowiono: {name} (${value}) · +{xp} XP',
+          levelUp: 'NOWY POZIOM: LV.{lvl}! (+{bonus}% do zielonego pola)',
+          antiCheatSpit: 'ANTYCHEAT: Powyżej 7 kliknięć/s! Wywala rybę!',
+          antiCheatCooldown: 'ANTYCHEAT: Za szybko, krótki cooldown...',
+          newBestiary: 'NOWY WPIS W BESTIARIUM: {name}!',
+          resetDone: 'Zresetowano postęp gry.',
+          escaped: 'Uciekła!',
+          biteMissed: 'Branie minęło.',
+          lineSlack: 'Żyłka się poluzowała.',
+          emptyCargo: 'Ładownia pusta.',
+          cargoEmptyModal: 'Ładownia jest pusta.',
+          notEnoughCash: 'Za mało gotówki.',
+          soldAll: 'Sprzedano {count} szt. za ${total}!',
+          boughtRod: 'Kupiono: {name}!',
+          boughtTool: 'Kupiono: {name}!',
+          boughtLicense: 'Kupiono licencję: {name}!',
+          minigameSub: 'Zatnij w zielonym polu',
+          biteLabel: 'BRANIE! ZATNIJ!',
+          reelingLabel: 'ZWIJANIE: {pct}%',
+          sellAllBtn: 'SPRZEDAJ WSZYSTKO',
+          cargoValueLbl: 'WARTOŚĆ ŁADOWNI',
+          catalogRole: 'KATALOG GATUNKÓW',
+          bestiaryTitle: 'Bestiarium ({seen} / {total})',
+          unseenLore: 'Jeszcze nie złowiono w tej lokacji.',
+          inventoryTitle: 'Ekwipunek',
+          invRole: 'EKSPLORACJA',
+          licensesRole: 'PRZEPUSTKI DO LOKACJI',
+          licensesTitle: 'Licencje Lokacji (Twój LV.{lvl})',
+          reqLevelBadge: 'WYM. LV.{lvl}',
+          reqLicenseBadge: 'LICENCJA: {lic}',
+          areaLockedToast: 'Zablokowane: {area} — {reasons}',
+          reasonNeedLvl: 'wymagany LV.{lvl} (masz LV.{cur})',
+          reasonNeedQuest: 'ukończ zlecenie "{quest}"',
+          reasonNeedLic: 'brak licencji "{lic}" ([L] lub u Wędkarza)',
+          reqQuestBadge: 'ZLECENIE: {quest}',
+          needQuestBtn: 'WYMAGANY QUEST: {quest}',
+          licenseOwnedBadge: 'AKTYWNA',
+          buyLicenseBtn: 'KUP LICENCJĘ ${price}',
+          needHigherLvlBtn: 'WYMAGANY LV.{lvl}',
+          skinRole: 'WYGLĄD POSTACI',
+          skinTitle: 'Nick i Skin Gracza',
+          nickLabel: 'TWÓJ NICK',
+          colorLabel: 'KOLOR POSTACI',
+          hatLabel: 'NAKRYCIE GŁOWY',
+          auraLabel: 'AURA',
+          saveSkinBtn: 'ZAPISZ WYGLĄD',
+          skinSaved: 'Zapisano nick i wygląd postaci!',
+          emptySlot: 'pusty',
+          statsLine: 'Siła:{power} · Kontrola:{control} · Szczęście:{luck} · EXP:{xpPct}% · Zasięg:{castRange}',
+          equipped: 'ZAŁOŻONA',
+          select: 'WYBIERZ',
+          buyPrice: 'KUP ${price}',
+          owned: 'POSIADANE',
+          upgradeBtn: 'ULEPSZ ${cost}',
+          cargoUpgradeTitle: 'Pojemność Ładowni ({cap})',
+          cargoUpgradeDesc: '+6 miejsc na łupy',
+          speedUpgradeTitle: 'Szybkość Ruchu (Poz. {lvl})',
+          speedUpgradeDesc: '+{step} px/s szybciej',
+          progressLine: 'Postęp: {cur}/{target} · +${reward} · +{xp} XP',
+          questDoneToast: '"{title}" +${reward} (+{xp} XP)',
+          roleMerchant: 'SKUP ŁUPÓW',
+          roleAngler: 'WĘDKI I LICENCJE',
+          roleQuest: 'ZLECENIA FABULARNE',
+          roleMechanic: 'WARSZTAT ULEPSZEŃ',
+          roleTools: 'NARZĘDZIA SPECJALNE',
+          roleLore: 'LORE · ZLECENIA',
+          swampLore: 'Szepczące Bagna powstały po dawnym zalaniu torfowiska. Starsi wierzą, że w nocy nad wodą krąży Błędny Ogienek.',
+          canyonLore: 'Pod południowym wzgórzem odkryto kryształową żyłę. W szklanym basenie kryje się mityczny Lewiatan Otchłani.',
+          villageLore: 'Wykonuj kolejne zlecenia, zdobywaj levele i kupuj licencje, aby odkryć sekrety całej wyspy.',
+          mpOffline: 'OFFLINE',
+          mpConnecting: 'ŁĄCZENIE...',
+          mpOnline: 'ONLINE ({count})',
+          chatTitle: 'CZAT',
+          chatPlaceholder: 'Napisz wiadomość...',
+          chatSend: 'WYŚLIJ',
+          accountBtn: 'KONTO & SERWER',
+          accountRole: 'KONTO & MULTIPLAYER',
+          accountTitle: 'Konto Gracza i Połączenie z Serwerem',
+          wsUrlLabel: 'ADRES SERWERA WEBSOCKET (ws:// lub wss://)',
+          connectBtn: 'POŁĄCZ',
+          disconnectBtn: 'ROZŁĄCZ',
+          localAccountTitle: 'Lokalne konta / profile w przeglądarce',
+          accountNameLabel: 'NAZWA KONTA',
+          accountPinLabel: 'PIN (opcjonalny, max 8 znaków)',
+          loginRegisterBtn: 'ZALOGUJ / UTWÓRZ KONTO',
+          switchBtn: 'WCZYTAJ',
+          accountSaved: 'Zapisano i wczytano konto: {name}',
+          wsConnected: 'Połączono z serwerem multiplayer!',
+          wsDisconnected: 'Rozłączono z serwerem.',
+          wsError: 'Błąd połączenia z serwerem.',
+          playerProfileRole: 'PROFIL GRACZA',
+          playerZoneLabel: 'STREFA',
+          playerRodLabel: 'WĘDKA',
+          playerCashLabel: 'ŁĄCZNY ZAROBEK',
+          playerStatusLabel: 'STATUS',
+          statusFishing: 'Łowi ({zone})',
+          statusExploring: 'Eksploruje',
+          menuBadge: 'EKRAN STARTOWY',
+          menuSubtitle: 'Wybierz konto, serwer i wskocz na wyspę.',
+          menuServerSection: 'WYBÓR SERWERA',
+          menuAccountSection: 'LOGOWANIE / KONTO',
+          menuPlayOffline: 'GRAJ OFFLINE',
+          menuPlayOnline: 'WEJDŹ DO GRY',
+          menuBackBtn: 'MAIN MENU',
+          presetLocal: 'Lokalny (ws://localhost:8080)',
+          presetOffline: 'Tryb Offline (bez serwera)'
+        },
+        en: {
+          gear: 'OPTIONS', cash: 'CASH', cargo: 'CARGO', rod: 'ROD',
+          langBtn: 'JĘZYK / LANG: EN', langSwitched: 'Language switched to English.',
+          invBtn: '[Q] INVENTORY', licBtn: '[L] LICENSES', bestiaryBtn: '[B] BESTIARY', skinBtn: 'NICK & SKIN',
+          soundOn: 'AUDIO: ON', soundOff: 'AUDIO: OFF', view2d: 'VIEW: 2D', view25d: 'VIEW: 2.5D',
+          centerOn: 'KEEP PLAYER CENTER: ON', centerOff: 'KEEP PLAYER CENTER: OFF',
+          fullBtn: '[F] FULLSCREEN', resetBtn: 'RESET PROGRESS',
+          compassTitle: 'ISLAND TRAILS',
+          compassSwamp: '↑ N: Whispering Swamp',
+          compassCanyon: '↓ S: Glass Deeps Mine',
+          day: '☀ DAY', dawn: '🌅 DAWN', dusk: '🌇 DUSK', night: '🌙 NIGHT',
+          zoneVillage: 'VILLAGE', zoneLake: 'LAKE', zoneSea: 'SEA', zoneSeaPier: 'SEA PIER',
+          zoneSwamp: 'WHISPERING SWAMP', zoneCanyon: 'GLASS DEEPS MINE',
+          talkPrompt: '[E] Talk: {name} ({role})',
+          questActive: 'ACTIVE QUEST', questAllDone: 'All quests completed!',
+          noSpace: 'Cargo full! Sell loot at a merchant.',
+          aimWater: 'Aim at water (lake, sea, swamp or glass pool).',
+          castBlocked: 'Something blocks the cast along the way!',
+          caught: 'Caught: {name} (${value}) · +{xp} XP',
+          levelUp: 'LEVEL UP: LV.{lvl}! (+{bonus}% green zone)',
+          antiCheatSpit: 'ANTICHEAT: Over 7 clicks/s! Fish spat out!',
+          antiCheatCooldown: 'ANTICHEAT: Slow down, brief cooldown...',
+          newBestiary: 'NEW BESTIARY ENTRY: {name}!',
+          resetDone: 'Game progress reset.',
+          escaped: 'It got away!',
+          biteMissed: 'Bite missed.',
+          lineSlack: 'The line went slack.',
+          emptyCargo: 'Cargo is empty.',
+          cargoEmptyModal: 'Your cargo hold is empty.',
+          notEnoughCash: 'Not enough cash.',
+          soldAll: 'Sold {count} items for ${total}!',
+          boughtRod: 'Bought: {name}!',
+          boughtTool: 'Bought: {name}!',
+          boughtLicense: 'Bought license: {name}!',
+          minigameSub: 'Strike inside the green zone',
+          biteLabel: 'BITE! STRIKE!',
+          reelingLabel: 'REELING: {pct}%',
+          sellAllBtn: 'SELL ALL',
+          cargoValueLbl: 'CARGO VALUE',
+          catalogRole: 'SPECIES CATALOG',
+          bestiaryTitle: 'Bestiary ({seen} / {total})',
+          unseenLore: 'Not caught in this area yet.',
+          inventoryTitle: 'Inventory',
+          invRole: 'EXPLORATION',
+          licensesRole: 'AREA PASSES',
+          licensesTitle: 'Location Licenses (Your LV.{lvl})',
+          reqLevelBadge: 'REQ LV.{lvl}',
+          reqLicenseBadge: 'LICENSE: {lic}',
+          areaLockedToast: 'Locked: {area} — {reasons}',
+          reasonNeedLvl: 'requires LV.{lvl} (you are LV.{cur})',
+          reasonNeedQuest: 'complete quest "{quest}"',
+          reasonNeedLic: 'missing license "{lic}" ([L] or Angler)',
+          reqQuestBadge: 'QUEST: {quest}',
+          needQuestBtn: 'REQUIRES QUEST: {quest}',
+          licenseOwnedBadge: 'OWNED',
+          buyLicenseBtn: 'BUY LICENSE ${price}',
+          needHigherLvlBtn: 'REQUIRES LV.{lvl}',
+          skinRole: 'CUSTOMIZATION',
+          skinTitle: 'Nickname & Character Skin',
+          nickLabel: 'YOUR NICKNAME',
+          colorLabel: 'CHARACTER COLOR',
+          hatLabel: 'HEADGEAR',
+          auraLabel: 'AURA',
+          saveSkinBtn: 'SAVE APPEARANCE',
+          skinSaved: 'Nickname and skin saved!',
+          emptySlot: 'empty',
+          statsLine: 'Power:{power} · Control:{control} · Luck:{luck} · EXP:{xpPct}% · Range:{castRange}',
+          equipped: 'EQUIPPED',
+          select: 'SELECT',
+          buyPrice: 'BUY ${price}',
+          owned: 'OWNED',
+          upgradeBtn: 'UPGRADE ${cost}',
+          cargoUpgradeTitle: 'Cargo Capacity ({cap})',
+          cargoUpgradeDesc: '+6 loot slots',
+          speedUpgradeTitle: 'Move Speed (Lv. {lvl})',
+          speedUpgradeDesc: '+{step} px/s faster',
+          progressLine: 'Progress: {cur}/{target} · +${reward} · +{xp} XP',
+          questDoneToast: '"{title}" +${reward} (+{xp} XP)',
+          roleMerchant: 'LOOT BUYER',
+          roleAngler: 'RODS & LICENSES',
+          roleQuest: 'STORY QUESTS',
+          roleMechanic: 'UPGRADE WORKSHOP',
+          roleTools: 'SPECIAL GEAR',
+          roleLore: 'LORE · QUESTS',
+          swampLore: 'Whispering Swamp formed after an old peatland flood. Elders say a Will-o\'-the-Wisp drifts over the water at night.',
+          canyonLore: 'A crystal vein was found beneath the southern ridge. A mythical Abyss Leviathan lurks in the glass pool.',
+          villageLore: 'Complete quests, level up, and buy licenses to uncover the secrets of the whole island.',
+          mpOffline: 'OFFLINE',
+          mpConnecting: 'CONNECTING...',
+          mpOnline: 'ONLINE ({count})',
+          chatTitle: 'CHAT',
+          chatPlaceholder: 'Type a message...',
+          chatSend: 'SEND',
+          accountBtn: 'ACCOUNT & SERVER',
+          accountRole: 'ACCOUNT & MULTIPLAYER',
+          accountTitle: 'Player Account & Server Connection',
+          wsUrlLabel: 'WEBSOCKET SERVER URL (ws:// or wss://)',
+          connectBtn: 'CONNECT',
+          disconnectBtn: 'DISCONNECT',
+          localAccountTitle: 'Local browser accounts / profiles',
+          accountNameLabel: 'ACCOUNT NAME',
+          accountPinLabel: 'PIN (optional, max 8 chars)',
+          loginRegisterBtn: 'LOGIN / CREATE ACCOUNT',
+          switchBtn: 'LOAD',
+          accountSaved: 'Saved and loaded account: {name}',
+          wsConnected: 'Connected to multiplayer server!',
+          wsDisconnected: 'Disconnected from server.',
+          wsError: 'Server connection error.',
+          playerProfileRole: 'PLAYER PROFILE',
+          playerZoneLabel: 'ZONE',
+          playerRodLabel: 'ROD',
+          playerCashLabel: 'TOTAL EARNED',
+          playerStatusLabel: 'STATUS',
+          statusFishing: 'Fishing ({zone})',
+          statusExploring: 'Exploring',
+          menuBadge: 'MAIN MENU',
+          menuSubtitle: 'Pick your account, choose a server, and jump onto the island.',
+          menuServerSection: 'SERVER SELECTION',
+          menuAccountSection: 'LOGIN / ACCOUNT',
+          menuPlayOffline: 'PLAY OFFLINE',
+          menuPlayOnline: 'ENTER GAME',
+          menuBackBtn: 'MAIN MENU',
+          presetLocal: 'Local (ws://localhost:8080)',
+          presetOffline: 'Offline Mode (no server)'
+        }
+      };
+
+      const RODS = {
+        field: { id: 'field', shop: 'village', name: 'Wędka Polowa', nameEn: 'Field Rod', short: 'Polowa', shortEn: 'Field', price: 0, power: 1, control: 2, luck: 0, xpBonus: 0.0, castRange: 96, sweetWidth: 0.34, maxFishValue: 26, rarityBonus: 0, color: '#cbd5e1', desc: 'Podstawowa wędka startowa na drobne ryby.', descEn: 'Basic starter rod for small catches.' },
+        steel: { id: 'steel', shop: 'village', name: 'Wędka Stalowa', nameEn: 'Steel Rod', short: 'Stalowa', shortEn: 'Steel', price: 460, power: 3, control: 4, luck: 2, xpBonus: 0.08, castRange: 124, sweetWidth: 0.29, maxFishValue: 75, rarityBonus: 0.14, color: '#38bdf8', desc: 'Solidny zasięg i większa siła holu.', descEn: 'Solid casting reach and stronger pull.' },
+        titan: { id: 'titan', shop: 'village', name: 'Wędka Tytanowa', nameEn: 'Titan Rod', short: 'Tytanowa', shortEn: 'Titan', price: 1650, power: 5, control: 6, luck: 4, xpBonus: 0.18, castRange: 152, sweetWidth: 0.25, maxFishValue: 240, rarityBonus: 0.28, color: '#f59e0b', desc: 'Wędka na trudniejsze ryby morskie i bagienne.', descEn: 'Built for tougher sea and swamp catches.' },
+        peat: { id: 'peat', shop: 'swamp', name: 'Wędka Torfowa', nameEn: 'Peat Rod', short: 'Torfowa', shortEn: 'Peat', price: 1080, power: 4, control: 6, luck: 4, xpBonus: 0.15, castRange: 140, sweetWidth: 0.28, maxFishValue: 180, rarityBonus: 0.24, color: '#84cc16', desc: 'Stworzona na gęstą wodę Szepczących Bagien.', descEn: 'Made for the dense waters of Whispering Swamp.' },
+        bogfang: { id: 'bogfang', shop: 'swamp', name: 'Kieł Bagienny', nameEn: 'Bogfang', short: 'Kieł', shortEn: 'Bogfang', price: 2650, power: 7, control: 7, luck: 6, xpBonus: 0.26, castRange: 165, sweetWidth: 0.24, maxFishValue: 480, rarityBonus: 0.38, color: '#a3e635', desc: 'Wyciąga rzadkie gady i ryby z torfowej toni.', descEn: 'Pulls rare swamp dwellers from peat depths.' },
+        quartz: { id: 'quartz', shop: 'canyon', name: 'Wędka Kwarcowa', nameEn: 'Quartz Rod', short: 'Kwarcowa', shortEn: 'Quartz', price: 3350, power: 8, control: 8, luck: 7, xpBonus: 0.30, castRange: 175, sweetWidth: 0.23, maxFishValue: 650, rarityBonus: 0.42, color: '#22d3ee', desc: 'Lekka wędka z włókna szklanego kopalni.', descEn: 'Lightweight mine-crafted fiberglass rod.' },
+        abyss: { id: 'abyss', shop: 'canyon', name: 'Szklana Otchłań', nameEn: 'Glass Abyss', short: 'Otchłań', shortEn: 'Abyss', price: 5800, power: 11, control: 10, luck: 10, xpBonus: 0.45, castRange: 196, sweetWidth: 0.21, maxFishValue: 9999, rarityBonus: 0.62, color: '#e879f9', desc: 'Najpotężniejsza wędka w całym świecie wyspy.', descEn: 'The mightiest rod across the entire island.' }
+      };
+
+      const TOOLS = {
+        swamp_lantern: { id: 'swamp_lantern', shop: 'swamp', name: 'Latarnia Bagienna', nameEn: 'Swamp Lantern', price: 240, desc: 'Skraca czas oczekiwania na branie o 20%.', descEn: 'Reduces bite wait time by 20%.' },
+        herb_lure: { id: 'herb_lure', shop: 'swamp', name: 'Zanęta Ziołowa', nameEn: 'Herb Lure', price: 390, desc: '+15% szansy na rzadsze gatunki.', descEn: '+15% chance for rarer species.' },
+        quartz_gloves: { id: 'quartz_gloves', shop: 'canyon', name: 'Rękawice Kwarcowe', nameEn: 'Quartz Gloves', price: 520, desc: 'Zwiększa siłę zwijania podczas minigry.', descEn: 'Increases reeling gain during the minigame.' },
+        deep_magnet: { id: 'deep_magnet', shop: 'canyon', name: 'Magnes Głębinowy', nameEn: 'Deep Magnet', price: 820, desc: 'Zwiększa wartość sprzedawanych łupów o 15%.', descEn: 'Increases sold loot value by 15%.' }
+      };
+
+      const BAITS = {
+        worm: { id: 'worm', name: 'Robak Ziemny', nameEn: 'Earthworm', price: 35, pack: 10, waitMult: 0.9, rarityBoost: 0.05, color: '#fb923c', desc: 'Lekko skraca czekanie i podbija rzadkość.', descEn: 'Slightly trims wait time and boosts rarity.' },
+        minnow_bait: { id: 'minnow_bait', name: 'Błystka Rzeczna', nameEn: 'River Spinner', price: 110, pack: 10, waitMult: 0.82, rarityBoost: 0.14, color: '#38bdf8', desc: 'Dobrze ściąga lepsze okazy.', descEn: 'Draws stronger catches.' },
+        glow_leech: { id: 'glow_leech', name: 'Pijawka Neonowa', nameEn: 'Neon Leech', price: 240, pack: 10, waitMult: 0.75, rarityBoost: 0.25, color: '#22d3ee', desc: 'Mocno zwiększa szansę na rzadkie ryby.', descEn: 'Strongly boosts rare fish odds.' },
+        void_krill: { id: 'void_krill', name: 'Kryl Otchłani', nameEn: 'Void Krill', price: 420, pack: 10, waitMult: 0.68, rarityBoost: 0.38, color: '#e879f9', desc: 'Przynęta z głębin na najgrubsze sztuki.', descEn: 'Deep-sea bait for massive catches.' }
+      };
+
+      const WEATHER_EVENTS = {
+        clear: { id: 'clear', name: 'Pogodnie', nameEn: 'Clear', mult: 1.0, mutBoost: 0, waitMult: 1.0, tint: null, desc: 'Normalne warunki łowienia.', descEn: 'Standard fishing weather.' },
+        starfall: { id: 'starfall', name: 'Deszcz Meteorów', nameEn: 'Starfall', mult: 1.45, mutBoost: 0.35, waitMult: 0.85, tint: 'rgba(129, 140, 248, 0.14)', desc: 'Fisch event: +45% wartości i więcej mutacji.', descEn: 'Fisch event: +45% value and more mutations.' },
+        aurora: { id: 'aurora', name: 'Zorza Polarna', nameEn: 'Aurora Borealis', mult: 1.6, mutBoost: 0.45, waitMult: 0.8, tint: 'rgba(34, 211, 238, 0.15)', desc: 'Fisch event: neonowe i rzadkie okazy biorą częściej.', descEn: 'Fisch event: neon and rare catches bite more often.' },
+        eclipse: { id: 'eclipse', name: 'Zaćmienie', nameEn: 'Eclipse', mult: 1.85, mutBoost: 0.6, waitMult: 0.78, tint: 'rgba(168, 85, 247, 0.22)', desc: 'Fisch event: mrok podbija szansę na Void i Radiant.', descEn: 'Fisch event: darkness boosts Void and Radiant odds.' },
+        storm: { id: 'storm', name: 'Sztorm', nameEn: 'Storm Surge', mult: 1.35, mutBoost: 0.25, waitMult: 0.7, tint: 'rgba(15, 23, 42, 0.28)', desc: 'Fisch event: błyskawiczne brania i silny hol.', descEn: 'Fisch event: fast bites and heavy pulls.' },
+        blood_moon: { id: 'blood_moon', name: 'Krwawy Księżyc', nameEn: 'Blood Moon', mult: 2.1, mutBoost: 0.75, waitMult: 0.75, tint: 'rgba(225, 29, 72, 0.18)', desc: 'Fisch event: ekstremalne mnożniki i rzadkie łupy.', descEn: 'Fisch event: extreme multipliers and rare loot.' }
+      };
+
+      const CATCH_ITEMS = {
+        boot: { id: 'boot', name: 'Stary But', nameEn: 'Old Boot', zone: 'both', value: 4, weight: 22, color: '#78716c', lore: 'Ktoś zgubił go dawno temu przy brzegu.', loreEn: 'Someone dropped it near the shore long ago.' },
+        roach: { id: 'roach', name: 'Płoć', nameEn: 'Roach', zone: 'lake', value: 9, weight: 42, color: '#94a3b8', lore: 'Spokojna ryba jeziorna, dobra na start.', loreEn: 'Calm lake fish, good for beginners.' },
+        bream: { id: 'bream', name: 'Leszcz', nameEn: 'Bream', zone: 'lake', value: 16, weight: 28, color: '#cbd5e1', lore: 'Lubiany przez miejscowych wędkarzy.', loreEn: 'Popular among local anglers.' },
+        pikeperch: { id: 'pikeperch', name: 'Sandacz', nameEn: 'Pikeperch', zone: 'lake', value: 38, weight: 12, color: '#fbbf24', lore: 'Drapieżnik polujący bliżej środka jeziorka.', loreEn: 'Predator hunting toward the lake center.' },
+        cod: { id: 'cod', name: 'Dorsz Bałtycki', nameEn: 'Cod', zone: 'sea', value: 36, weight: 28, color: '#7dd3fc', lore: 'Podstawa handlu przy pomoście morskim.', loreEn: 'Staple catch near the sea pier.' },
+        salmon: { id: 'salmon', name: 'Łosoś', nameEn: 'Salmon', zone: 'sea', value: 74, weight: 26, color: '#fb7185', lore: 'Silna ryba płynąca z otwartych wód.', loreEn: 'Strong fish coming from open waters.' },
+        ray: { id: 'ray', name: 'Płaszczka', nameEn: 'Ray', zone: 'sea', value: 145, weight: 16, color: '#c084fc', lore: 'Unikatowy okaz z głębszej strefy morza.', loreEn: 'Rare catch from deeper sea waters.' },
+        mud_carp: { id: 'mud_carp', name: 'Karp Błotny', nameEn: 'Mud Carp', zone: 'swamp', value: 44, weight: 38, color: '#84cc16', lore: 'Przetrwa w najbardziej mętnej wodzie.', loreEn: 'Survives in the murkiest water.' },
+        bog_eel: { id: 'bog_eel', name: 'Węgorz Torfowy', nameEn: 'Bog Eel', zone: 'swamp', value: 78, weight: 24, color: '#4ade80', lore: 'Śliski i szybki, ciężko go zaciąć.', loreEn: 'Slippery and fast, tricky to hook.' },
+        moss_catfish: { id: 'moss_catfish', name: 'Sum Mszysty', nameEn: 'Moss Catfish', zone: 'swamp', value: 135, weight: 11, color: '#22c55e', lore: 'Legenda Szepczących Bagien zarośnięta mchem.', loreEn: 'Moss-covered legend of Whispering Swamp.' },
+        will_o_fish: { id: 'will_o_fish', name: 'Błędny Ogienek', nameEn: 'Will-o-Fish', zone: 'swamp', value: 210, weight: 5, color: '#a3e635', lore: 'Świeci w nocy nad taflą torfowiska.', loreEn: 'Glows over the bog surface at night.' },
+        quartz_perch: { id: 'quartz_perch', name: 'Okoń Kwarcowy', nameEn: 'Quartz Perch', zone: 'canyon', value: 98, weight: 34, color: '#38bdf8', lore: 'Łuski odbijają światło kryształów.', loreEn: 'Scales reflect crystal light.' },
+        glass_trout: { id: 'glass_trout', name: 'Pstrąg Szklany', nameEn: 'Glass Trout', zone: 'canyon', value: 165, weight: 20, color: '#22d3ee', lore: 'Niemal przezroczysta ryba kopalnianych wód.', loreEn: 'Nearly transparent fish of mine pools.' },
+        prism_sturgeon: { id: 'prism_sturgeon', name: 'Jesiotr Pryzmatyczny', nameEn: 'Prism Sturgeon', zone: 'canyon', value: 290, weight: 9, color: '#e879f9', lore: 'Duma Kolekcjonera z Kopalni Szklanych Głębin.', loreEn: 'Pride of the Glass Deeps Mine.' },
+        abyss_leviathan: { id: 'abyss_leviathan', name: 'Lewiatan Otchłani', nameEn: 'Abyss Leviathan', zone: 'canyon', value: 480, weight: 3, color: '#f472b6', lore: 'Starożytny strażnik szklanego basenu.', loreEn: 'Ancient guardian of the glass pool.' },
+        vanilla_perch: { id: 'vanilla_perch', name: 'Vanilla Okoń', nameEn: 'Vanilla Perch', zone: 'lake', value: 14, weight: 46, color: '#f8fafc', lore: 'Klasyczna ryba vanilla bez żadnych udziwnień.', loreEn: 'Classic vanilla fish with zero modifiers.' },
+        vanilla_mackerel: { id: 'vanilla_mackerel', name: 'Vanilla Makrela', nameEn: 'Vanilla Mackerel', zone: 'sea', value: 48, weight: 36, color: '#e2e8f0', lore: 'Czysta morska makrela z ławicy vanilla.', loreEn: 'Clean sea mackerel from the vanilla shoal.' },
+        vanilla_carp: { id: 'vanilla_carp', name: 'Vanilla Karp', nameEn: 'Vanilla Carp', zone: 'swamp', value: 52, weight: 40, color: '#cbd5e1', lore: 'Spokojny karp vanilla z torfowych zatoczek.', loreEn: 'Calm vanilla carp from peat backwaters.' },
+        vanilla_minnow: { id: 'vanilla_minnow', name: 'Vanilla Pstrążek', nameEn: 'Vanilla Minnow', zone: 'canyon', value: 110, weight: 32, color: '#f1f5f9', lore: 'Przejrzysty okaz vanilla z chłodnych grot.', loreEn: 'Crisp vanilla catch from cool grottoes.' }
+      };
+
+      const MUTATIONS = {
+        none: { id: 'none', name: 'Vanilla', nameEn: 'Vanilla', mult: 1.0, chance: 0.945, color: '#e2e8f0' },
+        gold: { id: 'gold', name: 'Złota', nameEn: 'Golden', mult: 1.5, chance: 0.036, color: '#facc15' },
+        neon: { id: 'neon', name: 'Neonowa', nameEn: 'Neon', mult: 2.1, chance: 0.013, color: '#22d3ee' },
+        void: { id: 'void', name: 'Otchłanna', nameEn: 'Void', mult: 3.0, chance: 0.0045, color: '#c084fc' },
+        radiant: { id: 'radiant', name: 'Radiant', nameEn: 'Radiant', mult: 4.5, chance: 0.0015, color: '#fb7185' }
+      };
+
+      function escapeHtml(val) {
+        return String(val ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function escapeAttr(val) {
+        return escapeHtml(val);
+      }
+
+      let SERVER_TITLES = [
+        { id: 'novice', label: 'Nowicjusz', labelEn: 'Novice', minLevel: 1, minEarned: 0 },
+        { id: 'angler', label: 'Wędkarz', labelEn: 'Angler', minLevel: 5, minEarned: 250 },
+        { id: 'sea_wolf', label: 'Wilk Morski', labelEn: 'Sea Wolf', minLevel: 12, minEarned: 1200 },
+        { id: 'bog_sage', label: 'Mędrzec Bagien', labelEn: 'Bog Sage', minLevel: 20, minEarned: 3500 },
+        { id: 'abyss_lord', label: 'Władca Głębin', labelEn: 'Abyss Lord', minLevel: 30, minEarned: 8000 },
+        { id: 'og', label: 'OG', labelEn: 'OG', minLevel: 1, minEarned: 0, adminOnly: true },
+        { id: 'admin', label: 'ADMIN', labelEn: 'ADMIN', minLevel: 1, minEarned: 0, adminOnly: true }
+      ];
+      let sharedWorldTime = false;
+
+      function getActiveTitleLabel(titleId = state.activeTitle) {
+        const meta = SERVER_TITLES.find((x) => x.id === titleId) || SERVER_TITLES[0];
+        return state.lang === 'en' && meta.labelEn ? meta.labelEn : meta.label;
+      }
+
+      function getCurrentRodAngle() {
+        if (fishing.phase !== 'idle') {
+          return Math.atan2(fishing.bobberY - player.y, fishing.bobberX - player.x);
+        }
+        const dx = pointerWorld.x - player.x;
+        const dy = pointerWorld.y - player.y;
+        if (Math.hypot(dx, dy) > 4) return Math.atan2(dy, dx);
+        return player.facingAngle || 0;
+      }
+
+      function getMutation(mutId) {
+        return MUTATIONS[mutId] || MUTATIONS.none;
+      }
+
+      function mutationName(mut) {
+        return state.lang === 'en' && mut.nameEn ? mut.nameEn : mut.name;
+      }
+
+      function getActiveBait() {
+        const id = state.activeBait;
+        if (!id || !BAITS[id] || (state.baits?.[id] || 0) <= 0) return null;
+        return BAITS[id];
+      }
+
+      function rollMutation() {
+        const rod = getRod();
+        const bait = getActiveBait();
+        const evObj = WEATHER_EVENTS[state.activeEvent] || WEATHER_EVENTS.clear;
+        const baitBoost = (bait ? bait.rarityBoost * 0.35 : 0) + (evObj.mutBoost || 0) * 0.4;
+        const lureBoost = (hasTool('herb_lure') ? 0.05 : 0) + baitBoost;
+        const lvlBoost = Math.min(0.12, Math.max(0, (state.level - 1) * 0.004));
+        const mutBoost = Math.min(0.75, lureBoost + lvlBoost + rod.rarityBonus * 0.08);
+        const entries = Object.values(MUTATIONS).filter((m) => m.id !== 'none').map((m) => ({
+          mut: m,
+          w: m.chance * (1 + mutBoost)
+        }));
+        const mutTotalW = entries.reduce((s, e) => s + e.w, 0);
+        const normalW = Math.max(0.82, MUTATIONS.none.chance);
+        let r = Math.random() * (normalW + mutTotalW);
+        r -= normalW;
+        if (r <= 0) return MUTATIONS.none;
+        for (const e of entries) {
+          r -= e.w;
+          if (r <= 0) return e.mut;
+        }
+        return entries[entries.length - 1].mut;
+      }
+
+      function cargoKey(itemId, mutId = 'none') {
+        return `${itemId}__${mutId || 'none'}`;
+      }
+
+      function parseCargoKey(key) {
+        if (!key.includes('__')) return { itemId: key, mutId: 'none' };
+        const [itemId, mutId] = key.split('__');
+        return { itemId, mutId: MUTATIONS[mutId] ? mutId : 'none' };
+      }
+
+      function getCatchValue(item, mutId = 'none') {
+        const base = Number(item?.value) || 0;
+        const m = getMutation(mutId);
+        const evMult = (WEATHER_EVENTS[state.activeEvent] || WEATHER_EVENTS.clear).mult || 1;
+        return Math.max(1, Math.round(base * m.mult * evMult));
+      }
+
+      function formatCatchLabel(item, mutId = 'none') {
+        const m = getMutation(mutId);
+        const baseLabel = itemName(item);
+        return m.id !== 'none' ? `[${mutationName(m)}] ${baseLabel}` : baseLabel;
+      }
+
+      function getQuestReqTitle(reqQuestIndex) {
+        const q = QUESTS[Math.max(0, (Number(reqQuestIndex) || 1) - 1)];
+        return q ? questTitle(q) : `Quest #${reqQuestIndex}`;
+      }
+
+      const QUESTS = [
+        { id: 'q1', title: 'Pierwsze Branie', titleEn: 'First Bite', desc: 'Złów 3 dowolne ryby lub przedmioty.', descEn: 'Catch any 3 fish or items.', target: 3, type: 'catch_any', rewardCash: 25, rewardXp: 35 },
+        { id: 'q2', title: 'Wyprawa nad Jezioro', titleEn: 'Lake Trip', desc: 'Złów 4 sztuki w jeziorku.', descEn: 'Catch 4 items in the lake.', target: 4, type: 'catch_lake', rewardCash: 50, rewardXp: 65 },
+        { id: 'q3', title: 'Morski Połów', titleEn: 'Sea Haul', desc: 'Złów 4 okazy z morza lub pomostu morskiego.', descEn: 'Catch 4 items from the sea or sea pier.', target: 4, type: 'catch_sea', rewardCash: 85, rewardXp: 110 },
+        { id: 'q4', title: 'Sekret Szepczących Bagien', titleEn: 'Whispering Swamp Secret', desc: 'Złów 3 okazy w Szepczących Bagnach (północ).', descEn: 'Catch 3 items in Whispering Swamp (north).', target: 3, type: 'catch_swamp', rewardCash: 135, rewardXp: 165 },
+        { id: 'q5', title: 'Skarby Szklanych Głębin', titleEn: 'Glass Deeps Treasures', desc: 'Złów 3 okazy w Kopalni Szklanych Głębin (południe).', descEn: 'Catch 3 items in Glass Deeps Mine (south).', target: 3, type: 'catch_canyon', rewardCash: 220, rewardXp: 240 }
+      ];
+
+      function itemName(it) { return state.lang === 'en' && it.nameEn ? it.nameEn : it.name; }
+      function itemLore(it) { return state.lang === 'en' && it.loreEn ? it.loreEn : it.lore; }
+      function rodName(r) { return state.lang === 'en' && r.nameEn ? r.nameEn : r.name; }
+      function rodShort(r) { return state.lang === 'en' && r.shortEn ? r.shortEn : r.short; }
+      function rodDesc(r) { return state.lang === 'en' && r.descEn ? r.descEn : r.desc; }
+      function toolName(tl) { return state.lang === 'en' && tl.nameEn ? tl.nameEn : tl.name; }
+      function toolDesc(tl) { return state.lang === 'en' && tl.descEn ? tl.descEn : tl.desc; }
+      function licenseName(lic) { return state.lang === 'en' && lic.nameEn ? lic.nameEn : lic.name; }
+      function licenseDesc(lic) { return state.lang === 'en' && lic.descEn ? lic.descEn : lic.desc; }
+      function areaName(area) { return state.lang === 'en' && area.nameEn ? area.nameEn : area.name; }
+      function questTitle(q) { return state.lang === 'en' && q.titleEn ? q.titleEn : q.title; }
+      function questDesc(q) { return state.lang === 'en' && q.descEn ? q.descEn : q.desc; }
+
+      function xpForNextLevel(lvl) {
+        const l = Math.max(1, Number(lvl) || 1);
+        return Math.round(140 * Math.pow(1.42, l - 1) + (l - 1) * 45);
+      }
+
+      function defaultState() {
+        return {
+          lang: 'pl',
+          cash: 0,
+          totalEarned: 0,
+          level: 1,
+          xp: 0,
+          nick: 'alt3n',
+          accountName: 'alt3n',
+          skin: { color: '#38bdf8', hat: 'cap', aura: 'none' },
+          rodId: 'field',
+          ownedRods: ['field'],
+          ownedTools: [],
+          ownedLicenses: [],
+          pos: { x: 9.2 * TILE, y: 16.5 * TILE },
+          baits: { worm: 5 },
+          activeBait: 'worm',
+          activeEvent: 'clear',
+          grantedTitles: {},
+          levels: { cargo: 1, speed: 1 },
+          cargo: {},
+          bestiary: {},
+          questIndex: 0,
+          questProgress: 0,
+          selectedSlot: 0,
+          tilt25d: false,
+          keepPlayerCenter: true,
+          dayTime: 0.35,
+          soundOn: true,
+          unlockedTitles: ['novice'],
+          activeTitle: 'novice'
+        };
+      }
+
+      function sanitizeGameState(raw) {
+        const b = defaultState();
+        if (!raw || typeof raw !== 'object') return b;
+        const cleanNick = typeof raw.nick === 'string' && raw.nick.trim() ? raw.nick.trim().slice(0, 16) : b.nick;
+        const cleanAcc = typeof raw.accountName === 'string' && raw.accountName.trim() ? raw.accountName.trim().slice(0, 16) : cleanNick;
+        let lvl = Math.max(1, Math.min(999, Number(raw.level) || 1));
+        let xp = Math.max(0, Number(raw.xp) || 0);
+        while (xp >= xpForNextLevel(lvl) && lvl < 999) {
+          xp -= xpForNextLevel(lvl);
+          lvl += 1;
+        }
+        return {
+          ...b,
+          ...raw,
+          lang: raw.lang === 'en' ? 'en' : 'pl',
+          cash: Math.max(0, Number(raw.cash) || 0),
+          totalEarned: Math.max(0, Number(raw.totalEarned) || 0),
+          level: lvl,
+          xp,
+          nick: cleanNick,
+          accountName: cleanAcc,
+          skin: {
+            color: SKIN_COLORS.includes(raw.skin?.color) ? raw.skin.color : b.skin.color,
+            hat: SKIN_HATS.includes(raw.skin?.hat) ? raw.skin.hat : b.skin.hat,
+            aura: SKIN_AURAS.includes(raw.skin?.aura) ? raw.skin.aura : b.skin.aura
+          },
+          rodId: RODS[raw.rodId] ? raw.rodId : 'field',
+          ownedRods: Array.isArray(raw.ownedRods) && raw.ownedRods.length ? raw.ownedRods.filter((id) => RODS[id]) : ['field'],
+          ownedTools: Array.isArray(raw.ownedTools) ? raw.ownedTools.filter((id) => TOOLS[id]) : [],
+          ownedLicenses: Array.isArray(raw.ownedLicenses) ? raw.ownedLicenses.filter((id) => LICENSES[id]) : [],
+          baits: (() => {
+            const b = { worm: 5 };
+            if (raw.baits && typeof raw.baits === 'object') {
+              for (const [k, v] of Object.entries(raw.baits)) {
+                if (BAITS[k] && Number.isFinite(Number(v)) && Number(v) > 0) b[k] = Math.floor(Number(v));
+              }
+            }
+            return b;
+          })(),
+          pos: {
+            x: Number.isFinite(Number(raw.pos?.x)) ? Math.max(TILE, Math.min((COLS - 1) * TILE, Number(raw.pos.x))) : b.pos.x,
+            y: Number.isFinite(Number(raw.pos?.y)) ? Math.max(TILE, Math.min((ROWS - 1) * TILE, Number(raw.pos.y))) : b.pos.y
+          },
+          activeBait: raw.activeBait && BAITS[raw.activeBait] ? raw.activeBait : 'worm',
+          activeEvent: raw.activeEvent && WEATHER_EVENTS[raw.activeEvent] ? raw.activeEvent : 'clear',
+          grantedTitles: (raw.grantedTitles && typeof raw.grantedTitles === 'object') ? raw.grantedTitles : {},
+          levels: {
+            cargo: Math.max(1, Number(raw.levels?.cargo) || 1),
+            speed: Math.max(1, Number(raw.levels?.speed) || 1)
+          },
+          cargo: (() => {
+            if (!raw.cargo || typeof raw.cargo !== 'object') return {};
+            const clean = {};
+            for (const [k, v] of Object.entries(raw.cargo)) {
+              const num = Number(v);
+              if (Number.isFinite(num) && num > 0) clean[k] = Math.floor(num);
+            }
+            return clean;
+          })(),
+          bestiary: raw.bestiary && typeof raw.bestiary === 'object' ? raw.bestiary : {},
+          questIndex: Math.max(0, Number(raw.questIndex) || 0),
+          questProgress: Math.max(0, Number(raw.questProgress) || 0),
+          tilt25d: Boolean(raw.tilt25d),
+          keepPlayerCenter: raw.keepPlayerCenter !== false,
+          dayTime: typeof raw.dayTime === 'number' && Number.isFinite(raw.dayTime) ? ((raw.dayTime % 1) + 1) % 1 : b.dayTime,
+          soundOn: raw.soundOn !== false,
+          unlockedTitles: Array.isArray(raw.unlockedTitles) && raw.unlockedTitles.length ? raw.unlockedTitles : ['novice'],
+          activeTitle: typeof raw.activeTitle === 'string' ? raw.activeTitle : 'novice'
+        };
+      }
+
+      function loadState() {
+        try {
+          const lsRaw = localStorage.getItem(SAVE_KEY);
+          if (lsRaw) return sanitizeGameState(JSON.parse(lsRaw));
+          if (typeof window.name === 'string' && window.name.startsWith('CC_SAVE:')) {
+            return sanitizeGameState(JSON.parse(window.name.slice(8)));
+          }
+          return defaultState();
+        } catch {
+          return defaultState();
+        }
+      }
+
+      function loadAccounts() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || '{}');
+          return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch {
+          return {};
+        }
+      }
+
+      function saveAccounts(accObj) {
+        try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accObj)); } catch {}
+      }
+
+      function getSavedWsUrl() {
+        try { return localStorage.getItem(WS_URL_KEY) || ''; } catch { return ''; }
+      }
+
+      function setSavedWsUrl(url) {
+        try {
+          if (url) localStorage.setItem(WS_URL_KEY, url);
+          else localStorage.removeItem(WS_URL_KEY);
+        } catch {}
+      }
+
+      let state = loadState();
+
+      function syncCurrentAccountStorage() {
+        if (!state.accountName) return;
+        const allAcc = loadAccounts();
+        const prevPin = allAcc[state.accountName]?.pin || '';
+        allAcc[state.accountName] = {
+          pin: prevPin,
+          data: sanitizeGameState(state),
+          updatedAt: Date.now()
+        };
+        saveAccounts(allAcc);
+      }
+
+      let sendAccountSyncFn = () => {};
+
+      function saveState() {
+        state.pos = {
+          x: Math.round(player.x * 10) / 10,
+          y: Math.round(player.y * 10) / 10
+        };
+        const clean = sanitizeGameState(state);
+        state = clean;
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(clean));
+          window.name = 'CC_SAVE:' + JSON.stringify(clean);
+        } catch {}
+        syncCurrentAccountStorage();
+        sendAccountSyncFn();
+      }
+
+      const player = {
+        x: Number.isFinite(Number(state.pos?.x)) ? state.pos.x : 9.2 * TILE,
+        y: Number.isFinite(Number(state.pos?.y)) ? state.pos.y : 16.5 * TILE,
+        radius: 9,
+        facingAngle: 0
+      };
+      const fishing = {
+        phase: 'idle',
+        bobberX: 0,
+        bobberY: 0,
+        zone: 'sea',
+        waitTimer: 0,
+        biteTimer: 0,
+        markerPos: 0.5,
+        markerDir: 1,
+        sweetLeft: 0.36,
+        sweetWidth: 0.28,
+        reelProgress: 0,
+        pendingCatch: null,
+        castAnim: 0
+      };
+
+      const clickTimestamps = [];
+      let antiCheatBlockedUntil = 0;
+      let lastGateToastAt = 0;
+
+      let particles = [];
+      let floatingTexts = [];
+      let chatMessages = [];
+      const remotePlayers = new Map();
+      let selfNetId = null;
+      let wsSocket = null;
+      let wsStatus = 'offline';
+      let netSyncAcc = 0;
+
+      let gearOpen = false;
+      const cam = { x: 0, y: 0 };
+      const keys = new Set();
+      let pointerWorld = { x: player.x + 80, y: player.y };
+
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const stageWrap = document.getElementById('stage-wrap');
+      const modalEl = document.getElementById('npc-modal');
+      const modalRole = document.getElementById('npc-modal-role');
+      const modalTitle = document.getElementById('npc-modal-title');
+      const modalBody = document.getElementById('npc-modal-body');
+      const gearMenu = document.getElementById('gear-menu');
+      const minigameEl = document.getElementById('reel-minigame');
+      const toastEl = document.getElementById('toast');
+      const chatMessagesEl = document.getElementById('chat-messages');
+      const chatInputEl = document.getElementById('chat-input');
+      const chatBodyEl = document.getElementById('chat-body');
+      const mainMenuEl = document.getElementById('main-menu-overlay');
+
+      let toastTimer = null;
+      function showToast(msg, ms = 2400) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), ms);
+      }
+
+      function spawnParticles(x, y, color, count = 12, speed = 46) {
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+          const spd = speed * (0.45 + Math.random() * 0.75);
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            r: 1.8 + Math.random() * 2.2,
+            color,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8
+          });
+        }
+      }
+
+      let audioCtx = null;
+      function playTone(freq, duration = 0.11, type = 'sine', gainVal = 0.06) {
+        if (!state.soundOn) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') { audioCtx.resume().catch(() => {}); }
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch {}
+      }
+
+      function t(key, params = {}) {
+        const dict = I18N[state.lang] || I18N.pl;
+        let text = dict[key] || I18N.pl[key] || key;
+        for (const [k, v] of Object.entries(params)) {
+          text = text.replace(`{${k}}`, String(v));
+        }
+        return text;
+      }
+
+      function getRod() { return RODS[state.rodId] || RODS.field; }
+      function getCargoCapacity() { return 12 + (state.levels.cargo - 1) * 6; }
+      function getCargoCount() { return Object.values(state.cargo).reduce((acc, n) => acc + (Number(n) || 0), 0); }
+      function getMoveSpeed() { return 118 + (state.levels.speed - 1) * SPEED_UPGRADE_STEP; }
+      function hasTool(id) { return state.ownedTools.includes(id); }
+      function hasLicense(id) { return Array.isArray(state.ownedLicenses) && state.ownedLicenses.includes(id); }
+
+      function getAreaIdForPoint(wx, wy) {
+        const col = wx / TILE;
+        const row = wy / TILE;
+        if (row < 10.6 && col > 13.5 && col < 35) return 'swamp';
+        if (row > 23.4 && col > 13.5 && col < 35) return 'canyon';
+        if (col >= SEA_START_COL - 2.6 || isOnPier(wx, wy, SEA_PIER)) return 'sea';
+        return null;
+      }
+
+      function checkAreaAccess(areaId) {
+        const req = AREA_ACCESS[areaId];
+        if (!req) return { allowed: true, reasons: [], missingLicense: null, missingLevel: 0 };
+        const reasons = [];
+        let missingLicense = null;
+        let missingLevel = 0;
+
+        if (state.level < req.minLevel) {
+          missingLevel = req.minLevel;
+          reasons.push(t('reasonNeedLvl', { lvl: req.minLevel, cur: state.level }));
+        }
+        if (typeof req.requiredQuestIndex === 'number' && state.questIndex < req.requiredQuestIndex) {
+          reasons.push(t('reasonNeedQuest', { quest: getQuestReqTitle(req.requiredQuestIndex) }));
+        }
+        if (req.licenseId && !hasLicense(req.licenseId)) {
+          const lic = LICENSES[req.licenseId];
+          missingLicense = lic || null;
+          reasons.push(t('reasonNeedLic', { lic: lic ? licenseName(lic) : req.licenseId }));
+        }
+        return {
+          allowed: reasons.length === 0,
+          reasons,
+          missingLicense,
+          missingLevel
+        };
+      }
+
+      function notifyAreaLocked(areaId, wx, wy) {
+        const area = AREA_ACCESS[areaId];
+        const check = checkAreaAccess(areaId);
+        if (!area || check.allowed) return;
+        const now = performance.now();
+        if (now - lastGateToastAt > 1200) {
+          lastGateToastAt = now;
+          showToast(t('areaLockedToast', { area: areaName(area), reasons: check.reasons.join(' · ') }), 2800);
+          playTone(190, 0.12, 'sawtooth', 0.05);
+          if (typeof wx === 'number' && typeof wy === 'number') {
+            spawnParticles(wx, wy, '#f87171', 7, 26);
+          }
+        }
+      }
+
+      function getLevelSweetBonus() {
+        return Math.min(0.08, Math.max(0, (state.level - 1) * 0.006));
+      }
+
+      function getNightFactor(dt) {
+        const sun = -Math.cos(dt * Math.PI * 2);
+        return Math.max(0, Math.min(1, (0.35 - sun) / 0.85)) * 0.72;
+      }
+
+      function getDayPhaseLabel(dt) {
+        if (dt >= 0.2 && dt < 0.35) return t('dawn');
+        if (dt >= 0.35 && dt < 0.68) return t('day');
+        if (dt >= 0.68 && dt < 0.82) return t('dusk');
+        return t('night');
+      }
+
+      const LAKE_CENTER = { col: 25, row: 17, waterRadius: 4.8, sandRadius: 5.5 };
+      const SEA_START_COL = 38;
+      const SEA_PIER = { colStart: 35, colEnd: 41, row: 15 };
+      const HUB_POND = { x: 10.6 * TILE, y: 16.5 * TILE, rx: 24, ry: 15 };
+
+      const SWAMP_ZONE = { x: 14 * TILE, y: 0.8 * TILE, w: 20.5 * TILE, h: 9.8 * TILE };
+      const SWAMP_POOL = { col: 26.5, row: 5.8, rx: 4.4, ry: 2.7 };
+      const SWAMP_PIER = { colStart: 20, colEnd: 23, row: 5 };
+
+      const CANYON_ZONE = { x: 14 * TILE, y: 23.4 * TILE, w: 20.5 * TILE, h: 9.8 * TILE };
+      const CANYON_POOL = { col: 26.5, row: 28.4, rx: 4.6, ry: 2.6 };
+      const CANYON_PIER = { colStart: 20, colEnd: 23, row: 28 };
+
+      const NPCS = [
+        { id: 'merchant', kind: 'merchant', shop: 'village', name: 'Merchant', roleKey: 'roleMerchant', x: 7.4 * TILE, y: 12.6 * TILE, color: '#f59e0b' },
+        { id: 'angler', kind: 'angler', shop: 'village', name: 'Wędkarz', nameEn: 'Angler', roleKey: 'roleAngler', x: 11.4 * TILE, y: 12.6 * TILE, color: '#38bdf8' },
+        { id: 'questhub', kind: 'quest', name: 'Zleceniodawca', nameEn: 'Quest Giver', roleKey: 'roleQuest', x: 8.2 * TILE, y: 21.4 * TILE, color: '#34d399' },
+        { id: 'mechanic', kind: 'mechanic', name: 'Mechanik', nameEn: 'Mechanic', roleKey: 'roleMechanic', x: 13.8 * TILE, y: 20.6 * TILE, color: '#c084fc' },
+        { id: 'bait_vendor', kind: 'bait', name: 'Przynęciarz', nameEn: 'Bait Vendor', roleKey: 'roleTools', x: 9.4 * TILE, y: 12.6 * TILE, color: '#fb923c' },
+        { id: 'swamp_merchant', kind: 'merchant', shop: 'swamp', name: 'Błotny Kupiec', nameEn: 'Bog Merchant', roleKey: 'roleMerchant', x: 16.0 * TILE, y: 3.1 * TILE, color: '#f59e0b' },
+        { id: 'swamp_angler', kind: 'angler', shop: 'swamp', name: 'Stary Torfiarz', nameEn: 'Old Peat Angler', roleKey: 'roleAngler', x: 19.3 * TILE, y: 3.1 * TILE, color: '#34d399' },
+        { id: 'swamp_tools', kind: 'tools', shop: 'swamp', name: 'Zielarka Miri', nameEn: 'Herbalist Miri', roleKey: 'roleTools', x: 16.0 * TILE, y: 8.5 * TILE, color: '#a3e635' },
+        { id: 'swamp_lore', kind: 'lore_swamp', name: 'Strażnik Mgły', nameEn: 'Mist Warden', roleKey: 'roleLore', x: 19.3 * TILE, y: 8.5 * TILE, color: '#6ee7b7' },
+        { id: 'canyon_merchant', kind: 'merchant', shop: 'canyon', name: 'Skupnik Kwarcu', nameEn: 'Quartz Buyer', roleKey: 'roleMerchant', x: 16.0 * TILE, y: 25.4 * TILE, color: '#f59e0b' },
+        { id: 'canyon_angler', kind: 'angler', shop: 'canyon', name: 'Mistrz Głębin', nameEn: 'Deeps Master', roleKey: 'roleAngler', x: 19.3 * TILE, y: 25.4 * TILE, color: '#22d3ee' },
+        { id: 'canyon_tools', kind: 'tools', shop: 'canyon', name: 'Kowal Szkła', nameEn: 'Glass Smith', roleKey: 'roleTools', x: 16.0 * TILE, y: 31.0 * TILE, color: '#e879f9' },
+        { id: 'canyon_lore', kind: 'lore_canyon', name: 'Kronikarz Dna', nameEn: 'Depths Chronicler', roleKey: 'roleLore', x: 19.3 * TILE, y: 31.0 * TILE, color: '#67e8f9' }
+      ];
+
+      function npcName(npc) { return state.lang === 'en' && npc.nameEn ? npc.nameEn : npc.name; }
+      function npcRole(npc) { return t(npc.roleKey); }
+
+      const DECOR_HOUSES = [
+        { x: 4.1 * TILE, y: 8.4 * TILE, w: 82, h: 56, roof: '#b45309', wall: '#e2e8f0', chimney: true },
+        { x: 10.4 * TILE, y: 8.0 * TILE, w: 88, h: 58, roof: '#991b1b', wall: '#f1f5f9', chimney: true },
+        { x: 4.3 * TILE, y: 24.6 * TILE, w: 84, h: 56, roof: '#047857', wall: '#f1f5f9', chimney: true }
+      ];
+
+      const VILLAGE_PROPS = [
+        { kind: 'stall', x: 7.4 * TILE, y: 11.3 * TILE, accent: '#f59e0b', solid: true, r: 14 },
+        { kind: 'rod_rack', x: 11.4 * TILE, y: 11.3 * TILE, accent: '#38bdf8', solid: true, r: 12 },
+        { kind: 'cottage', x: 7.3 * TILE, y: 20.1 * TILE, roof: '#0f766e', wall: '#f1f5f9', solid: true, r: 18 },
+        { kind: 'workshop', x: 14.5 * TILE, y: 19.2 * TILE, roof: '#334155', wall: '#cbd5e1', solid: true, r: 18 },
+        { kind: 'footbridge', x: HUB_POND.x, y: HUB_POND.y },
+        { kind: 'lantern', x: 6.6 * TILE, y: 14.2 * TILE },
+        { kind: 'lantern', x: 12.4 * TILE, y: 14.2 * TILE },
+        { kind: 'lantern', x: 9.4 * TILE, y: 20.4 * TILE },
+        { kind: 'barrel', x: 6.2 * TILE, y: 11.8 * TILE, solid: true, r: 6 },
+        { kind: 'wood', x: 13.0 * TILE, y: 17.8 * TILE },
+        { kind: 'lantern', x: 15.2 * TILE, y: 4.6 * TILE },
+        { kind: 'lantern', x: 20.4 * TILE, y: 7.6 * TILE },
+        { kind: 'bush', x: 14.8 * TILE, y: 1.8 * TILE, r: 15, solid: true },
+        { kind: 'bush', x: 22.0 * TILE, y: 1.6 * TILE, r: 16, solid: true },
+        { kind: 'bush', x: 32.2 * TILE, y: 2.2 * TILE, r: 17, solid: true },
+        { kind: 'bush', x: 32.8 * TILE, y: 9.2 * TILE, r: 15, solid: true },
+        { kind: 'reed', x: 22.4 * TILE, y: 4.0 * TILE },
+        { kind: 'reed', x: 24.1 * TILE, y: 3.1 * TILE },
+        { kind: 'reed', x: 29.8 * TILE, y: 3.5 * TILE },
+        { kind: 'reed', x: 30.8 * TILE, y: 7.5 * TILE },
+        { kind: 'reed', x: 23.4 * TILE, y: 8.2 * TILE },
+        { kind: 'lily', x: 25.0 * TILE, y: 4.6 * TILE },
+        { kind: 'lily', x: 27.9 * TILE, y: 7.0 * TILE },
+        { kind: 'lily', x: 29.1 * TILE, y: 5.2 * TILE },
+        { kind: 'mushroom', x: 17.5 * TILE, y: 6.0 * TILE },
+        { kind: 'mushroom', x: 14.7 * TILE, y: 9.4 * TILE },
+        { kind: 'mushroom', x: 31.6 * TILE, y: 5.0 * TILE },
+        { kind: 'log', x: 17.6 * TILE, y: 1.9 * TILE, solid: true, r: 8 },
+        { kind: 'lantern', x: 15.2 * TILE, y: 27.0 * TILE },
+        { kind: 'lantern', x: 20.4 * TILE, y: 29.6 * TILE },
+        { kind: 'wood', x: 15.2 * TILE, y: 28.4 * TILE },
+        { kind: 'barrel', x: 16.4 * TILE, y: 28.6 * TILE, solid: true, r: 6 },
+        { kind: 'barrel', x: 17.2 * TILE, y: 28.2 * TILE, solid: true, r: 6 },
+        { kind: 'cart', x: 17.6 * TILE, y: 26.8 * TILE, solid: true, r: 11 },
+        { kind: 'crystal', x: 14.7 * TILE, y: 24.4 * TILE, color: '#22d3ee', s: 1.0, solid: true, r: 7 },
+        { kind: 'crystal', x: 21.8 * TILE, y: 24.2 * TILE, color: '#e879f9', s: 1.15, solid: true, r: 8 },
+        { kind: 'crystal', x: 31.8 * TILE, y: 24.6 * TILE, color: '#38bdf8', s: 1.2, solid: true, r: 8 },
+        { kind: 'crystal', x: 32.8 * TILE, y: 31.0 * TILE, color: '#f472b6', s: 1.1, solid: true, r: 7 },
+        { kind: 'crystal', x: 22.4 * TILE, y: 31.8 * TILE, color: '#67e8f9', s: 0.95, solid: true, r: 7 },
+        { kind: 'crystal', x: 14.9 * TILE, y: 32.0 * TILE, color: '#a855f7', s: 0.9, solid: true, r: 7 },
+        { kind: 'rock', x: 20.8 * TILE, y: 24.8 * TILE, solid: true, r: 9 },
+        { kind: 'rock', x: 32.6 * TILE, y: 27.8 * TILE, solid: true, r: 9 },
+        { kind: 'rock', x: 18.2 * TILE, y: 31.8 * TILE, solid: true, r: 9 }
+      ];
+
+      function grantXp(amount, shouldSave = true) {
+        const gained = Math.max(0, Math.round(amount));
+        if (!gained) return 0;
+        state.xp = (Number(state.xp) || 0) + gained;
+        state.level = Math.max(1, Number(state.level) || 1);
+        let leveledUp = false;
+        while (state.xp >= xpForNextLevel(state.level) && state.level < 999) {
+          state.xp -= xpForNextLevel(state.level);
+          state.level += 1;
+          leveledUp = true;
+        }
+        if (leveledUp) {
+          const bonusPct = Math.round(getLevelSweetBonus() * 1000) / 10;
+          showToast(t('levelUp', { lvl: state.level, bonus: bonusPct }), 3200);
+          playTone(880, 0.18, 'triangle', 0.08);
+          spawnParticles(player.x, player.y - 10, '#e879f9', 18, 56);
+        }
+        if (shouldSave) saveState();
+        renderHud();
+        return gained;
+      }
+
+      function getCurrentZoneKey() {
+        if (player.y < 10.6 * TILE && player.x > 13.5 * TILE && player.x < 35 * TILE) return 'zoneSwamp';
+        if (player.y > 23.4 * TILE && player.x > 13.5 * TILE && player.x < 35 * TILE) return 'zoneCanyon';
+        if (isOnPier(player.x, player.y, SEA_PIER)) return 'zoneSeaPier';
+        if (player.x > SEA_START_COL * TILE - 80) return 'zoneSea';
+        return 'zoneVillage';
+      }
+
+      function isOnPier(wx, wy, pier) {
+        const col = wx / TILE;
+        const row = wy / TILE;
+        return col >= pier.colStart && col <= pier.colEnd + 0.9 && Math.abs(row - pier.row) <= 0.52;
+      }
+
+      function getWaterAt(wx, wy) {
+        const col = wx / TILE;
+        const row = wy / TILE;
+        if (col >= SEA_START_COL) return 'sea';
+        if (Math.hypot(col - LAKE_CENTER.col, row - LAKE_CENTER.row) <= LAKE_CENTER.waterRadius) return 'lake';
+        if (Math.hypot((col - SWAMP_POOL.col) / SWAMP_POOL.rx, (row - SWAMP_POOL.row) / SWAMP_POOL.ry) <= 0.9) return 'swamp';
+        if (Math.hypot((col - CANYON_POOL.col) / CANYON_POOL.rx, (row - CANYON_POOL.row) / CANYON_POOL.ry) <= 0.92) return 'canyon';
+        return null;
+      }
+
+      function isBlockedAt(wx, wy, radius = 9) {
+        const worldW = COLS * TILE;
+        const worldH = ROWS * TILE;
+        if (wx - radius < 0 || wx + radius > worldW || wy - radius < 0 || wy + radius > worldH) return true;
+        const areaId = getAreaIdForPoint(wx, wy);
+        if (areaId && !checkAreaAccess(areaId).allowed) {
+          notifyAreaLocked(areaId, wx, wy);
+          return true;
+        }
+        if (isOnPier(wx, wy, SEA_PIER) || isOnPier(wx, wy, SWAMP_PIER) || isOnPier(wx, wy, CANYON_PIER)) return false;
+        if (getWaterAt(wx, wy)) return true;
+        for (const h of DECOR_HOUSES) {
+          if (
+            wx + radius > h.x - h.w * 0.44 &&
+            wx - radius < h.x + h.w * 0.44 &&
+            wy + radius > h.y - h.h * 0.25 &&
+            wy - radius < h.y + h.h * 0.45
+          ) {
+            return true;
+          }
+        }
+        for (const p of VILLAGE_PROPS) {
+          if (!p.solid) continue;
+          const pr = p.r || 10;
+          if (Math.hypot(wx - p.x, wy - p.y) < radius + pr * 0.78) return true;
+        }
+        return false;
+      }
+
+      function isCastPathBlocked(x1, y1, x2, y2) {
+        const steps = 10;
+        for (let i = 1; i < steps; i++) {
+          const frac = i / steps;
+          const sx = x1 + (x2 - x1) * frac;
+          const sy = y1 + (y2 - y1) * frac;
+          if (getWaterAt(sx, sy)) break;
+          for (const h of DECOR_HOUSES) {
+            if (sx > h.x - h.w * 0.42 && sx < h.x + h.w * 0.42 && sy > h.y - h.h * 0.25 && sy < h.y + h.h * 0.42) {
+              return true;
+            }
+          }
+          for (const p of VILLAGE_PROPS) {
+            if (!p.solid) continue;
+            if (Math.hypot(sx - p.x, sy - p.y) < (p.r || 10) * 0.72) return true;
+          }
+        }
+        return false;
+      }
+
+      function getNearbyNpc() {
+        let best = null;
+        let bestDist = 56;
+        for (const npc of NPCS) {
+          const d = Math.hypot(player.x - npc.x, player.y - npc.y);
+          if (d <= bestDist) {
+            best = npc;
+            bestDist = d;
+          }
+        }
+        return best;
+      }
+
+      function getClickedRemotePlayer(wx, wy) {
+        for (const rp of remotePlayers.values()) {
+          if (Math.hypot(wx - rp.x, wy - rp.y) <= 15) return rp;
+        }
+        return null;
+      }
+
+      function appendChatMessage(nick, text) {
+        const cleanNick = String(nick || 'Gracz').slice(0, 16);
+        const cleanText = String(text || '').trim().slice(0, 140);
+        if (!cleanText) return;
+        chatMessages.push({ nick: cleanNick, text: cleanText });
+        if (chatMessages.length > 40) chatMessages.shift();
+        renderChat();
+      }
+
+      function renderChat() {
+        if (!chatMessagesEl) return;
+        chatMessagesEl.innerHTML = chatMessages.map((m) => {
+          const safeNick = escapeHtml(m.nick);
+          const safeText = escapeHtml(m.text);
+          return `<div class="leading-snug break-words"><span class="mono font-bold text-sky-300">${safeNick}:</span> <span class="text-slate-200">${safeText}</span></div>`;
+        }).join('');
+        chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+      }
+
+      function sendNetPayload(payload) {
+        if (!wsSocket || wsSocket.readyState !== 1) return;
+        try { wsSocket.send(JSON.stringify(payload)); } catch {}
+      }
+
+      function sendPlayerStateNow() {
+        if (!wsSocket || wsSocket.readyState !== 1) return;
+        sendNetPayload({
+          type: 'state',
+          x: Math.round(player.x * 10) / 10,
+          y: Math.round(player.y * 10) / 10,
+          facingAngle: Math.round(player.facingAngle * 1000) / 1000,
+          rodAngle: Math.round(getCurrentRodAngle() * 1000) / 1000,
+          activeTitle: state.activeTitle || 'novice',
+          nick: state.nick,
+          accountName: state.accountName,
+          skin: state.skin,
+          rodId: state.rodId,
+          level: state.level,
+          zone: t(getCurrentZoneKey()),
+          totalEarned: state.totalEarned,
+          fishing: fishing.phase !== 'idle'
+            ? {
+                phase: fishing.phase,
+                bobberX: Math.round(fishing.bobberX * 10) / 10,
+                bobberY: Math.round(fishing.bobberY * 10) / 10,
+                zone: fishing.zone
+              }
+            : null
+        });
+      }
+
+      sendAccountSyncFn = () => {
+        if (!wsSocket || wsSocket.readyState !== 1 || !state.accountName) return;
+        sendNetPayload({
+          type: 'account_sync',
+          accountName: state.accountName,
+          profile: sanitizeGameState(state)
+        });
+      };
+
+      function disconnectMultiplayer(silent = false) {
+        if (wsSocket) {
+          try {
+            wsSocket.onclose = null;
+            wsSocket.close();
+          } catch {}
+          wsSocket = null;
+        }
+        remotePlayers.clear();
+        wsStatus = 'offline';
+        renderHud();
+        if (!silent) showToast(t('wsDisconnected'));
+      }
+
+      function connectMultiplayer(rawUrl) {
+        const url = String(rawUrl || '').trim();
+        if (!url) {
+          disconnectMultiplayer();
+          return;
+        }
+        if (window.location.protocol === 'https:' && url.startsWith('ws://')) {
+          showToast('HTTPS page requires wss:// URL (e.g. tunnel).', 3200);
+        }
+        disconnectMultiplayer(true);
+        wsStatus = 'connecting';
+        renderHud();
+
+        let socket = null;
+        try {
+          socket = new WebSocket(url);
+        } catch {
+          wsStatus = 'offline';
+          renderHud();
+          showToast(t('wsError'));
+          return;
+        }
+
+        wsSocket = socket;
+
+        socket.onopen = () => {
+          if (wsSocket !== socket) return;
+          wsStatus = 'online';
+          renderHud();
+          showToast(t('wsConnected'));
+          if (state.accountName) {
+            const allAcc = loadAccounts();
+            sendNetPayload({
+              type: 'account_auth',
+              accountName: state.accountName,
+              pin: allAcc[state.accountName]?.pin || '',
+              profile: sanitizeGameState(state)
+            });
+          }
+          sendPlayerStateNow();
+        };
+
+        socket.onmessage = (ev) => {
+          if (wsSocket !== socket) return;
+          let msg = null;
+          try { msg = JSON.parse(String(ev.data)); } catch { return; }
+          if (!msg || typeof msg !== 'object') return;
+
+          if (msg.type === 'world_time' && typeof msg.dayTime === 'number') {
+            sharedWorldTime = true;
+            state.dayTime = ((msg.dayTime % 1) + 1) % 1;
+          } else if (msg.type === 'players_list' && Array.isArray(msg.players)) {
+            if (typeof msg.dayTime === 'number') {
+              sharedWorldTime = true;
+              state.dayTime = ((msg.dayTime % 1) + 1) % 1;
+            }
+            if (msg.selfId) selfNetId = String(msg.selfId);
+            remotePlayers.clear();
+            for (const p of msg.players) {
+              if (!p || !p.id) continue;
+              if (selfNetId && String(p.id) === selfNetId) continue;
+              remotePlayers.set(String(p.id), p);
+            }
+            renderScoreboard();
+            renderHud();
+          } else if (msg.type === 'title_updated') {
+            if (Array.isArray(msg.unlockedTitles)) state.unlockedTitles = msg.unlockedTitles;
+            if (msg.activeTitle) state.activeTitle = msg.activeTitle;
+            saveState();
+            renderHud();
+            showToast(`Tytuł: ${getActiveTitleLabel(state.activeTitle)}`);
+          } else if (msg.type === 'account_error') {
+            showToast(msg.reason === 'invalid_pin' ? 'Nieprawidłowy PIN!' : 'Błąd konta.', 2600);
+          } else if (msg.type === 'welcome' && Array.isArray(msg.players)) {
+            if (msg.selfId) selfNetId = String(msg.selfId);
+            if (Array.isArray(msg.titles) && msg.titles.length) SERVER_TITLES = msg.titles;
+            if (typeof msg.dayTime === 'number') {
+              sharedWorldTime = true;
+              state.dayTime = ((msg.dayTime % 1) + 1) % 1;
+            }
+            remotePlayers.clear();
+            for (const p of msg.players) {
+              if (p && p.id && String(p.id) !== selfNetId) {
+                remotePlayers.set(String(p.id), p);
+              }
+            }
+            renderScoreboard();
+            renderHud();
+          } else if (msg.type === 'player_join' && msg.player && msg.player.id) {
+            if (selfNetId && String(msg.player.id) === selfNetId) return;
+            remotePlayers.set(String(msg.player.id), msg.player);
+            renderHud();
+          } else if (msg.type === 'player_update' && msg.player && msg.player.id) {
+            if (selfNetId && String(msg.player.id) === selfNetId) return;
+            remotePlayers.set(String(msg.player.id), msg.player);
+          } else if (msg.type === 'player_leave' && msg.id) {
+            remotePlayers.delete(msg.id);
+            renderHud();
+          } else if (msg.type === 'chat') {
+            appendChatMessage(msg.nick, msg.text);
+          } else if (msg.type === 'account_loaded' && msg.profile && typeof msg.profile === 'object') {
+            if (Array.isArray(msg.titles) && msg.titles.length) SERVER_TITLES = msg.titles;
+            if (typeof msg.dayTime === 'number') { sharedWorldTime = true; }
+            const prevUnlocked = Array.isArray(state.unlockedTitles) ? state.unlockedTitles : ['novice'];
+            const localBetter = (Number(state.totalEarned) || 0) > (Number(msg.profile.totalEarned) || 0) || (Number(state.level) || 1) > (Number(msg.profile.level) || 1);
+            const baseProf = localBetter ? state : { ...msg.profile, lang: state.lang };
+            const mergedProfile = {
+              ...baseProf,
+              unlockedTitles: Array.from(new Set([...prevUnlocked, ...(Array.isArray(msg.profile.unlockedTitles) ? msg.profile.unlockedTitles : [])])),
+              activeTitle: msg.profile.activeTitle || state.activeTitle || 'novice',
+              dayTime: typeof msg.dayTime === 'number' ? msg.dayTime : state.dayTime
+            };
+            state = sanitizeGameState(mergedProfile);
+            try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
+            syncCurrentAccountStorage();
+            renderHud();
+          }
+        };
+
+        socket.onerror = () => {
+          if (wsSocket !== socket) return;
+          showToast(t('wsError'));
+        };
+
+        socket.onclose = () => {
+          if (wsSocket !== socket) return;
+          wsSocket = null;
+          remotePlayers.clear();
+          wsStatus = 'offline';
+          renderHud();
+        };
+      }
+
+      function addQuestProgress(type, amount) {
+        const q = QUESTS[state.questIndex];
+        if (!q || q.type !== type) return;
+        state.questProgress = Math.min(q.target, state.questProgress + amount);
+        if (state.questProgress >= q.target) {
+          state.cash += q.rewardCash;
+          state.totalEarned += q.rewardCash;
+          const xpGain = q.rewardXp || 40;
+          showToast(t('questDoneToast', { title: questTitle(q), reward: q.rewardCash, xp: xpGain }), 3200);
+          playTone(660, 0.16, 'triangle', 0.08);
+          state.questIndex += 1;
+          state.questProgress = 0;
+          grantXp(xpGain, false);
+        }
+        saveState();
+      }
+
+      function rollCatchItem(zone) {
+        const rod = getRod();
+        const seaPool = Object.values(CATCH_ITEMS).filter((it) => it.zone === 'sea' || (it.zone === 'both' && zone === 'sea'));
+        const pool = zone === 'sea'
+          ? seaPool
+          : Object.values(CATCH_ITEMS).filter((it) => it.zone === zone || (it.zone === 'both' && (zone === 'lake' || zone === 'sea')));
+        const filtered = zone === 'sea' ? pool : pool.filter((it) => it.value <= rod.maxFishValue);
+        const finalPool = filtered.length ? filtered : pool;
+        const activeBait = getActiveBait();
+        const lureBonus = (hasTool('herb_lure') ? 0.15 : 0) + (activeBait ? activeBait.rarityBoost : 0);
+        const levelLuckBonus = Math.min(0.25, (state.level - 1) * 0.015);
+        const seaRarityBoost = zone === 'sea' ? 0.45 : 0;
+        const weighted = finalPool.map((item) => {
+          let w = item.weight;
+          if (zone === 'sea' && item.id === 'boot') w *= 0.25;
+          if (item.value >= 50) w *= 1 + rod.rarityBonus + lureBonus + levelLuckBonus + seaRarityBoost;
+          return { item, w };
+        });
+        const totalW = weighted.reduce((s, x) => s + x.w, 0);
+        let r = Math.random() * totalW;
+        for (const entry of weighted) {
+          r -= entry.w;
+          if (r <= 0) return entry.item;
+        }
+        return weighted[0].item;
+      }
+
+      function startCastAt(tx, ty) {
+        if (fishing.phase !== 'idle') return;
+        if (performance.now() < antiCheatBlockedUntil) {
+          showToast(t('antiCheatCooldown'), 1400);
+          return;
+        }
+        if (getCargoCount() >= getCargoCapacity()) {
+          showToast(t('noSpace'));
+          return;
+        }
+        const rod = getRod();
+        const ang = Math.atan2(ty - player.y, tx - player.x);
+        const dist = Math.min(rod.castRange, Math.max(34, Math.hypot(tx - player.x, ty - player.y)));
+        const bx = player.x + Math.cos(ang) * dist;
+        const by = player.y + Math.sin(ang) * dist;
+        if (isCastPathBlocked(player.x, player.y, bx, by)) {
+          showToast(t('castBlocked'));
+          return;
+        }
+        const water = getWaterAt(bx, by);
+        if (!water) {
+          showToast(t('aimWater'));
+          return;
+        }
+        if (water === 'sea' || water === 'swamp' || water === 'canyon') {
+          const acc = checkAreaAccess(water);
+          if (!acc.allowed) {
+            notifyAreaLocked(water, bx, by);
+            return;
+          }
+        }
+        player.facingAngle = ang;
+        fishing.phase = 'waiting';
+        fishing.bobberX = bx;
+        fishing.bobberY = by;
+        fishing.zone = water;
+        const baitObj = getActiveBait();
+        const evWait = (WEATHER_EVENTS[state.activeEvent] || WEATHER_EVENTS.clear).waitMult || 1;
+        fishing.waitTimer = (1.1 + Math.random() * 1.9) * (hasTool('swamp_lantern') ? 0.8 : 1) * (baitObj ? baitObj.waitMult : 1) * evWait;
+        fishing.reelProgress = 0;
+        fishing.pendingCatch = null;
+        fishing.castAnim = 1;
+        spawnParticles(bx, by, '#7dd3fc', 10, 32);
+        playTone(420, 0.09, 'sine', 0.05);
+        sendPlayerStateNow();
+      }
+
+      function cancelFishing(msg) {
+        fishing.phase = 'idle';
+        fishing.pendingCatch = null;
+        fishing.reelProgress = 0;
+        fishing.castAnim = 0;
+        minigameEl.classList.add('hidden');
+        if (msg) showToast(msg);
+        sendPlayerStateNow();
+      }
+
+      function completeCatch() {
+        const item = fishing.pendingCatch;
+        fishing.phase = 'idle';
+        fishing.pendingCatch = null;
+        fishing.castAnim = 0;
+        minigameEl.classList.add('hidden');
+        if (!item) return;
+        const mut = rollMutation();
+        const cKey = cargoKey(item.id, mut.id);
+        const catchVal = getCatchValue(item, mut.id);
+        const displayName = formatCatchLabel(item, mut.id);
+        const fxColor = mut.id !== 'none' ? mut.color : item.color;
+        state.cargo[cKey] = (state.cargo[cKey] || 0) + 1;
+        const usedBait = getActiveBait();
+        if (usedBait) {
+          state.baits[usedBait.id] = Math.max(0, (state.baits[usedBait.id] || 0) - 1);
+          if (state.baits[usedBait.id] === 0) state.activeBait = null;
+        }
+        const isNew = !state.bestiary[item.id];
+        state.bestiary[item.id] = (state.bestiary[item.id] || 0) + 1;
+        const rodXpMult = 1 + (getRod().xpBonus || 0); const xpGain = Math.max(9, Math.round((10 + catchVal * 0.16) * rodXpMult));
+        addQuestProgress('catch_any', 1);
+        addQuestProgress(`catch_${fishing.zone}`, 1);
+        grantXp(xpGain, false);
+        saveState();
+        playTone(mut.id !== 'none' ? 820 : 580, 0.14, 'triangle', 0.08);
+        spawnParticles(player.x, player.y - 8, fxColor, mut.id !== 'none' ? 22 : 16, 56);
+        floatingTexts.push({ x: player.x, y: player.y - 22, text: `+1 ${displayName} ($${catchVal}) · +${xpGain} XP`, color: fxColor, life: 1.5, maxLife: 1.5 });
+        showToast(isNew ? t('newBestiary', { name: displayName }) : t('caught', { name: displayName, value: catchVal, xp: xpGain }));
+        sendPlayerStateNow();
+      }
+
+      function registerAndCheckClickSpeed() {
+        const now = performance.now();
+        if (now < antiCheatBlockedUntil) {
+          showToast(t('antiCheatCooldown'), 1400);
+          return false;
+        }
+        while (clickTimestamps.length && now - clickTimestamps[0] > CPS_WINDOW_MS) {
+          clickTimestamps.shift();
+        }
+        clickTimestamps.push(now);
+
+        if (clickTimestamps.length > MAX_CPS_LIMIT) {
+          clickTimestamps.length = 0;
+          antiCheatBlockedUntil = now + ANTICHEAT_PENALTY_MS;
+          playTone(130, 0.22, 'sawtooth', 0.08);
+          if (fishing.phase !== 'idle') {
+            spawnParticles(fishing.bobberX, fishing.bobberY, '#f87171', 16, 52);
+            cancelFishing(t('antiCheatSpit'));
+          } else {
+            showToast(t('antiCheatSpit'), 2200);
+          }
+          return false;
+        }
+        return true;
+      }
+
+      function handleFishingAction() {
+        if (fishing.phase === 'waiting') {
+          cancelFishing();
+          return;
+        }
+        if (!registerAndCheckClickSpeed()) {
+          return;
+        }
+        const hit = fishing.markerPos >= fishing.sweetLeft && fishing.markerPos <= fishing.sweetLeft + fishing.sweetWidth;
+        if (fishing.phase === 'bite') {
+          if (!hit) {
+            playTone(170, 0.15, 'sawtooth', 0.06);
+            cancelFishing(t('escaped'));
+            return;
+          }
+          fishing.phase = 'reeling';
+          fishing.reelProgress = 0.34;
+          fishing.markerPos = 0.5;
+          spawnParticles(fishing.bobberX, fishing.bobberY, '#fde047', 12, 42);
+          playTone(520, 0.1, 'square', 0.05);
+          return;
+        }
+        if (fishing.phase === 'reeling') {
+          const gain = 0.3 + getRod().power * 0.02 + (hasTool('quartz_gloves') ? 0.08 : 0);
+          if (hit) {
+            fishing.reelProgress = Math.min(1, fishing.reelProgress + gain);
+            spawnParticles(fishing.bobberX, fishing.bobberY, '#34d399', 8, 36);
+            playTone(640, 0.08, 'triangle', 0.05);
+            if (fishing.reelProgress >= 1) completeCatch();
+          } else {
+            fishing.reelProgress = Math.max(0, fishing.reelProgress - 0.18);
+            playTone(210, 0.1, 'sawtooth', 0.05);
+          }
+        }
+      }
+
+      function closeModal() { modalEl.classList.add('hidden'); }
+
+      function buyLicenseById(licId, onSuccessRefresh) {
+        const lic = LICENSES[licId];
+        if (!lic) return false;
+        if (hasLicense(licId)) return true;
+        const areaEntry = Object.values(AREA_ACCESS).find((a) => a.licenseId === licId);
+        if (areaEntry) {
+          if (state.level < areaEntry.minLevel) {
+            showToast(t('reasonNeedLvl', { lvl: areaEntry.minLevel, cur: state.level }), 2400);
+            playTone(190, 0.12, 'sawtooth', 0.05);
+            return false;
+          }
+          if (typeof areaEntry.requiredQuestIndex === 'number' && state.questIndex < areaEntry.requiredQuestIndex) {
+            showToast(t('reasonNeedQuest', { quest: getQuestReqTitle(areaEntry.requiredQuestIndex) }), 2400);
+            playTone(190, 0.12, 'sawtooth', 0.05);
+            return false;
+          }
+        }
+        if (state.cash < lic.price) {
+          showToast(t('notEnoughCash'));
+          playTone(190, 0.12, 'sawtooth', 0.05);
+          return false;
+        }
+        state.cash -= lic.price;
+        state.ownedLicenses.push(licId);
+        saveState();
+        renderHud();
+        playTone(760, 0.15, 'triangle', 0.07);
+        spawnParticles(player.x, player.y - 8, '#fbbf24', 14, 44);
+        showToast(t('boughtLicense', { name: licenseName(lic) }));
+        if (typeof onSuccessRefresh === 'function') onSuccessRefresh();
+        return true;
+      }
+
+      function openLicensesModal() {
+        gearOpen = false;
+        gearMenu.classList.add('hidden');
+        modalRole.textContent = t('licensesRole');
+        modalTitle.textContent = t('licensesTitle', { lvl: state.level });
+
+        const rows = Object.values(AREA_ACCESS).map((area) => {
+          const lic = LICENSES[area.licenseId];
+          const owned = hasLicense(lic.id);
+          const lvlOk = state.level >= area.minLevel;
+          const questOk = typeof area.requiredQuestIndex !== 'number' || state.questIndex >= area.requiredQuestIndex;
+          const reqQuestName = getQuestReqTitle(area.requiredQuestIndex);
+          const canBuy = !owned && lvlOk && questOk && state.cash >= lic.price;
+
+          let actionHtml = '';
+          if (owned) {
+            actionHtml = `<span class="px-3 py-1.5 rounded-xl mono text-[10px] font-bold bg-emerald-500/20 border border-emerald-400/50 text-emerald-200">${t('licenseOwnedBadge')}</span>`;
+          } else if (!lvlOk) {
+            actionHtml = `<button data-buy-lic="${lic.id}" type="button" class="btn-pill shrink-0 px-3 py-2 rounded-xl mono text-[10px] font-semibold bg-rose-950/70 border border-rose-500/45 text-rose-200">${t('needHigherLvlBtn', { lvl: area.minLevel })}</button>`;
+          } else if (!questOk) {
+            actionHtml = `<button data-buy-lic="${lic.id}" type="button" class="btn-pill shrink-0 px-3 py-2 rounded-xl mono text-[10px] font-semibold bg-amber-950/70 border border-amber-500/45 text-amber-200">${t('needQuestBtn', { quest: reqQuestName })}</button>`;
+          } else {
+            actionHtml = `<button data-buy-lic="${lic.id}" type="button" class="btn-pill shrink-0 px-3 py-2 rounded-xl mono text-[10px] font-bold ${canBuy ? 'bg-amber-500/25 border border-amber-400/60 text-amber-200' : 'bg-slate-800/80 border border-slate-700 text-slate-400'}">${t('buyLicenseBtn', { price: lic.price })}</button>`;
+          }
+
+          return `<div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-3.5 flex items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold text-sm text-white">${areaName(area)}</span>
+                <span class="mono text-[10px] px-2 py-0.5 rounded bg-slate-900 ${lvlOk ? 'text-emerald-300' : 'text-rose-300'}">${t('reqLevelBadge', { lvl: area.minLevel })}</span>
+                <span class="mono text-[10px] px-2 py-0.5 rounded bg-slate-900 ${questOk ? 'text-emerald-300' : 'text-amber-300'}">${t('reqQuestBadge', { quest: reqQuestName })}</span>
+                <span class="mono text-[10px] px-2 py-0.5 rounded bg-slate-900 text-amber-300">${licenseName(lic)}</span>
+              </div>
+              <div class="text-slate-300">${licenseDesc(lic)}</div>
+            </div>
+            ${actionHtml}
+          </div>`;
+        }).join('');
+
+        modalBody.innerHTML = `<div class="space-y-2.5">${rows}</div>`;
+        modalEl.classList.remove('hidden');
+
+        modalBody.querySelectorAll('[data-buy-lic]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const licId = btn.getAttribute('data-buy-lic');
+            buyLicenseById(licId, openLicensesModal);
+          });
+        });
+      }
+
+      function sellAll(npc) {
+        let total = 0;
+        let count = 0;
+        const mult = hasTool('deep_magnet') ? 1.15 : 1;
+        for (const [key, n] of Object.entries(state.cargo)) {
+          const { itemId, mutId } = parseCargoKey(key);
+          if (CATCH_ITEMS[itemId] && n > 0) {
+            total += Math.round(n * getCatchValue(CATCH_ITEMS[itemId], mutId) * mult);
+            count += n;
+          }
+        }
+        if (!count) {
+          showToast(t('emptyCargo'));
+          return;
+        }
+        state.cargo = {};
+        state.cash += total;
+        state.totalEarned += total;
+        saveState();
+        playTone(720, 0.14, 'triangle', 0.07);
+        showToast(t('soldAll', { count, total }));
+        openNpcModal(npc || { kind: 'merchant', name: 'Merchant' });
+      }
+
+      function renderScoreboard() {
+        const tbody = document.getElementById('tab-scoreboard-body');
+        const timeLbl = document.getElementById('tab-time-lbl');
+        if (!tbody) return;
+        if (timeLbl) timeLbl.textContent = getDayPhaseLabel(state.dayTime);
+
+        const list = [];
+        const seenAcc = new Set();
+        for (const rp of remotePlayers.values()) {
+          if (rp.isSelf) continue;
+          if (rp.accountName && rp.accountName === state.accountName && rp.nick === state.nick && wsStatus === 'online') continue;
+          list.push(rp);
+        }
+        list.push({
+          nick: state.nick,
+          accountName: state.accountName,
+          level: state.level,
+          totalEarned: state.totalEarned,
+          zone: t(getCurrentZoneKey()),
+          activeTitle: state.activeTitle,
+          fishing: fishing.phase !== 'idle' ? { zone: fishing.zone } : null,
+          isSelf: true
+        });
+        list.sort((a, b) => ((Number(b.level) || 1) - (Number(a.level) || 1)) || ((Number(b.totalEarned) || 0) - (Number(a.totalEarned) || 0)));
+
+        tbody.innerHTML = list.map((p, idx) => {
+          const titleTxt = state.lang === 'en' && p.titleLabelEn ? p.titleLabelEn : (p.titleLabel || getActiveTitleLabel(p.activeTitle));
+          const status = p.fishing ? `🎣 ${escapeHtml(p.fishing.zone || '')}` : '🧭';
+          return `<tr class="${p.isSelf ? 'bg-sky-500/10 text-white' : 'text-slate-200'}">
+            <td class="py-1.5 pr-3 text-slate-400">${idx + 1}</td>
+            <td class="py-1.5 pr-3 font-bold">${escapeHtml(p.nick || 'Gracz')} ${status}</td>
+            <td class="py-1.5 pr-3 text-amber-300">${escapeHtml(titleTxt)}</td>
+            <td class="py-1.5 pr-3 text-fuchsia-300">LV.${Number(p.level) || 1}</td>
+            <td class="py-1.5 pr-3 text-emerald-300">${escapeHtml(p.zone || '-')}</td>
+            <td class="py-1.5 text-right text-amber-200">$${Number(p.totalEarned) || 0}</td>
+          </tr>`;
+        }).join('');
+      }
+
+      function openProfileModal() {
+        gearOpen = false;
+        gearMenu.classList.add('hidden');
+        modalRole.textContent = 'PROFIL & TYTUŁY';
+        modalTitle.textContent = `${state.nick} · LV.${state.level}`;
+
+        const unlocked = new Set(Array.isArray(state.unlockedTitles) ? state.unlockedTitles : ['novice']);
+        const titleCards = SERVER_TITLES.map((ti) => {
+          const okByStats = ti.adminOnly ? isAdminAccount() : (state.level >= ti.minLevel && state.totalEarned >= ti.minEarned);
+          const isUnlocked = ti.adminOnly ? isAdminAccount() : (unlocked.has(ti.id) || okByStats);
+          const isActive = state.activeTitle === ti.id;
+          const label = state.lang === 'en' && ti.labelEn ? ti.labelEn : ti.label;
+          return `<div class="rounded-xl p-3 border flex items-center justify-between gap-3 ${isActive ? 'bg-amber-500/15 border-amber-400/60' : 'bg-slate-800/75 border-slate-700/75'}">
+            <div>
+              <div class="font-bold text-white">${escapeHtml(label)}</div>
+              <div class="mono text-[10px] text-slate-400">REQ: LV.${ti.minLevel} · $${ti.minEarned}</div>
+            </div>
+            <button data-set-title="${ti.id}" ${isUnlocked ? '' : 'disabled'} type="button" class="btn-pill px-3 py-1.5 rounded-xl mono text-[10px] font-bold ${isActive ? 'bg-emerald-500/25 border border-emerald-400/60 text-emerald-200' : (isUnlocked ? 'bg-sky-500/20 border border-sky-400/50 text-sky-200' : 'bg-slate-900 border border-slate-800 text-slate-500 cursor-not-allowed')}">
+              ${isActive ? 'AKTYWNY' : (isUnlocked ? 'ZAŁÓŻ' : 'ZABLOKOWANY')}
+            </button>
+          </div>`;
+        }).join('');
+
+        modalBody.innerHTML = `
+          <div class="space-y-4">
+            <div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 mono text-xs">
+              <div><div class="text-[10px] text-slate-400">KONTO</div><div class="font-bold text-sky-300">@${escapeHtml(state.accountName || state.nick)}</div></div>
+              <div><div class="text-[10px] text-slate-400">POZIOM</div><div class="font-bold text-fuchsia-300">LV.${state.level}</div></div>
+              <div><div class="text-[10px] text-slate-400">ZAROBEK</div><div class="font-bold text-amber-300">$${state.totalEarned}</div></div>
+              <div><div class="text-[10px] text-slate-400">TYTUŁ</div><div class="font-bold text-emerald-300">${escapeHtml(getActiveTitleLabel())}</div></div>
+            </div>
+            <div class="space-y-2">
+              <div class="mono text-[10px] font-bold text-amber-300">TYTUŁY</div>
+              ${titleCards}
+            </div>
+          </div>
+        `;
+        modalEl.classList.remove('hidden');
+
+        modalBody.querySelectorAll('[data-set-title]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const titleId = btn.getAttribute('data-set-title');
+            if (!titleId || btn.disabled) return;
+            state.activeTitle = titleId;
+            if (!state.unlockedTitles.includes(titleId)) state.unlockedTitles.push(titleId);
+            saveState();
+            if (wsStatus === 'online') {
+              sendNetPayload({ type: 'set_title', titleId });
+              sendPlayerStateNow();
+            }
+            renderHud();
+            renderScoreboard();
+            openProfileModal();
+          });
+        });
+      }
+
+      function openSkinModal() {
+        gearOpen = false;
+        gearMenu.classList.add('hidden');
+        modalRole.textContent = t('skinRole');
+        modalTitle.textContent = t('skinTitle');
+
+        const colorSwatches = SKIN_COLORS.map((col) => {
+          const active = state.skin.color === col;
+          return `<button type="button" data-skin-color="${col}" class="btn-pill w-8 h-8 rounded-full border-2 ${active ? 'border-white scale-110' : 'border-slate-700'}" style="background:${col}"></button>`;
+        }).join('');
+
+        const hatButtons = SKIN_HATS.map((hat) => {
+          const active = state.skin.hat === hat;
+          return `<button type="button" data-skin-hat="${hat}" class="btn-pill px-3 py-1.5 rounded-xl mono uppercase text-[11px] border ${active ? 'bg-sky-500/25 border-sky-400 text-sky-200' : 'bg-slate-800/80 border-slate-700 text-slate-300'}">${hat}</button>`;
+        }).join('');
+
+        const auraButtons = SKIN_AURAS.map((aura) => {
+          const active = state.skin.aura === aura;
+          return `<button type="button" data-skin-aura="${aura}" class="btn-pill px-3 py-1.5 rounded-xl mono uppercase text-[11px] border ${active ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-slate-800/80 border-slate-700 text-slate-300'}">${aura}</button>`;
+        }).join('');
+
+        modalBody.innerHTML = `
+          <div class="space-y-4">
+            <div>
+              <label for="skin-nick-input" class="block mono text-[10px] text-slate-400 mb-1">${t('nickLabel')}</label>
+              <input id="skin-nick-input" type="text" maxlength="16" value="${escapeAttr(state.nick)}" class="w-full rounded-xl bg-slate-900/90 border border-slate-700 px-3 py-2 text-xs mono text-white focus:outline-none focus:border-sky-400" />
+            </div>
+            <div>
+              <div class="mono text-[10px] text-slate-400 mb-1.5">${t('colorLabel')}</div>
+              <div class="flex flex-wrap gap-2">${colorSwatches}</div>
+            </div>
+            <div>
+              <div class="mono text-[10px] text-slate-400 mb-1.5">${t('hatLabel')}</div>
+              <div class="flex flex-wrap gap-2">${hatButtons}</div>
+            </div>
+            <div>
+              <div class="mono text-[10px] text-slate-400 mb-1.5">${t('auraLabel')}</div>
+              <div class="flex flex-wrap gap-2">${auraButtons}</div>
+            </div>
+            <div class="pt-1 flex justify-end">
+              <button id="save-skin-btn" type="button" class="btn-pill px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 mono font-semibold">${t('saveSkinBtn')}</button>
+            </div>
+          </div>
+        `;
+        modalEl.classList.remove('hidden');
+
+        modalBody.querySelectorAll('[data-skin-color]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.skin.color = btn.getAttribute('data-skin-color');
+            openSkinModal();
+          });
+        });
+        modalBody.querySelectorAll('[data-skin-hat]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.skin.hat = btn.getAttribute('data-skin-hat');
+            openSkinModal();
+          });
+        });
+        modalBody.querySelectorAll('[data-skin-aura]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.skin.aura = btn.getAttribute('data-skin-aura');
+            openSkinModal();
+          });
+        });
+        document.getElementById('save-skin-btn')?.addEventListener('click', () => {
+          const inp = document.getElementById('skin-nick-input');
+          const nextNick = (inp?.value || '').trim().slice(0, 16);
+          if (nextNick) state.nick = nextNick;
+          saveState();
+          renderHud();
+          sendPlayerStateNow();
+          showToast(t('skinSaved'));
+          closeModal();
+        });
+      }
+
+      function openAccountModal() {
+        gearOpen = false;
+        gearMenu.classList.add('hidden');
+        modalRole.textContent = t('accountRole');
+        modalTitle.textContent = t('accountTitle');
+
+        const allAcc = loadAccounts();
+        const accNames = Object.keys(allAcc);
+
+        modalBody.innerHTML = `
+          <div class="space-y-4">
+            <div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-3.5 space-y-2.5">
+              <label for="ws-url-input" class="block mono text-[10px] text-sky-300">${t('wsUrlLabel')}</label>
+              <div class="flex flex-wrap gap-2">
+                <input id="ws-url-input" type="text" value="${escapeAttr(getSavedWsUrl())}" placeholder="ws://localhost:8080 lub wss://..." class="flex-1 min-w-[200px] rounded-xl bg-slate-950/90 border border-slate-700 px-3 py-2 text-xs mono text-white focus:outline-none focus:border-sky-400" />
+                <button id="ws-connect-btn" type="button" class="btn-pill px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 mono font-semibold">${t('connectBtn')}</button>
+                <button id="ws-disconnect-btn" type="button" class="btn-pill px-3 py-2 rounded-xl bg-rose-500/20 border border-rose-400/50 text-rose-200 mono font-semibold">${t('disconnectBtn')}</button>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-3.5 space-y-2.5">
+              <div class="mono text-[10px] text-amber-300">${t('localAccountTitle')}</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label for="acc-name-input" class="block mono text-[10px] text-slate-400 mb-1">${t('accountNameLabel')}</label>
+                  <input id="acc-name-input" type="text" maxlength="16" value="${escapeAttr(state.accountName)}" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 px-3 py-2 text-xs mono text-white focus:outline-none focus:border-sky-400" />
+                </div>
+                <div>
+                  <label for="acc-pin-input" class="block mono text-[10px] text-slate-400 mb-1">${t('accountPinLabel')}</label>
+                  <input id="acc-pin-input" type="password" maxlength="8" value="${escapeAttr(allAcc[state.accountName]?.pin || '')}" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 px-3 py-2 text-xs mono text-white focus:outline-none focus:border-sky-400" />
+                </div>
+              </div>
+              <div class="flex justify-end pt-1">
+                <button id="acc-save-btn" type="button" class="btn-pill px-4 py-2 rounded-xl bg-sky-500/20 border border-sky-400/50 text-sky-200 mono font-semibold">${t('loginRegisterBtn')}</button>
+              </div>
+              ${accNames.length ? `<div class="pt-2 border-t border-slate-700/60 space-y-1.5">${accNames.map((name) => {
+                const entry = allAcc[name];
+                const savedCash = Number(entry?.data?.cash) || 0;
+                const savedLvl = Number(entry?.data?.level) || 1;
+                return `<div class="flex items-center justify-between gap-2 rounded-lg bg-slate-900/75 px-3 py-1.5">
+                  <span class="mono text-xs text-white font-semibold">${escapeHtml(name)} <span class="text-fuchsia-300">LV.${savedLvl}</span> <span class="text-amber-300">($${savedCash})</span></span>
+                  <button data-load-acc="${escapeAttr(name)}" type="button" class="btn-pill px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 mono text-[10px] text-sky-200">${t('switchBtn')}</button>
+                </div>`;
+              }).join('')}</div>` : ''}
+            </div>
+          </div>
+        `;
+        modalEl.classList.remove('hidden');
+
+        document.getElementById('ws-connect-btn')?.addEventListener('click', () => {
+          const urlVal = (document.getElementById('ws-url-input')?.value || '').trim();
+          setSavedWsUrl(urlVal);
+          connectMultiplayer(urlVal);
+        });
+
+        document.getElementById('ws-disconnect-btn')?.addEventListener('click', () => {
+          setSavedWsUrl('');
+          disconnectMultiplayer();
+        });
+
+        document.getElementById('acc-save-btn')?.addEventListener('click', () => {
+          const accName = (document.getElementById('acc-name-input')?.value || '').trim().slice(0, 16);
+          const accPin = (document.getElementById('acc-pin-input')?.value || '').trim().slice(0, 8);
+          if (!accName) return;
+          const currentAll = loadAccounts();
+          if (currentAll[accName]) {
+            state = sanitizeGameState({ ...currentAll[accName].data, accountName: accName, nick: accName, lang: state.lang });
+            try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
+          } else {
+            state.accountName = accName;
+            state.nick = accName;
+            currentAll[accName] = { pin: accPin, data: sanitizeGameState(state), updatedAt: Date.now() };
+            saveAccounts(currentAll);
+            try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
+          }
+          if (wsStatus === 'online') {
+            sendNetPayload({ type: 'account_auth', accountName: accName, pin: accPin, profile: sanitizeGameState(state) });
+            sendPlayerStateNow();
+          }
+          renderHud();
+          showToast(t('accountSaved', { name: accName }));
+          openAccountModal();
+        });
+
+        modalBody.querySelectorAll('[data-load-acc]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetName = btn.getAttribute('data-load-acc');
+            const currentAll = loadAccounts();
+            if (!targetName || !currentAll[targetName]) return;
+            state = sanitizeGameState({ ...currentAll[targetName].data, accountName: targetName, nick: targetName, lang: state.lang });
+            try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
+            if (wsStatus === 'online') {
+              sendNetPayload({ type: 'account_auth', accountName: targetName, pin: currentAll[targetName].pin || '', profile: sanitizeGameState(state) });
+              sendPlayerStateNow();
+            }
+            renderHud();
+            showToast(t('accountSaved', { name: targetName }));
+            openAccountModal();
+          });
+        });
+      }
+
+      function openRemotePlayerProfile(rp) {
+        if (!rp) return;
+        gearOpen = false;
+        gearMenu.classList.add('hidden');
+        modalRole.textContent = t('playerProfileRole');
+        modalTitle.textContent = String(rp.nick || 'Gracz').slice(0, 16);
+        const r = RODS[rp.rodId] || RODS.field;
+        const statusText = rp.fishing
+          ? t('statusFishing', { zone: rp.fishing.zone || '?' })
+          : t('statusExploring');
+
+        modalBody.innerHTML = `
+          <div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-4 space-y-2.5">
+            <div class="flex items-center gap-3">
+              <span class="w-4 h-4 rounded-full border border-white/70 inline-block" style="background:${SKIN_COLORS.includes(rp.skin?.color) ? rp.skin.color : '#38bdf8'}"></span>
+              <span class="font-bold text-sm text-white">${escapeHtml(rp.nick || 'Gracz')}</span>
+              <span class="mono text-[10px] px-2 py-0.5 rounded bg-slate-900 text-fuchsia-300">LV.${Number(rp.level) || 1}</span>
+              ${rp.accountName ? `<span class="mono text-[10px] px-2 py-0.5 rounded bg-slate-900 text-sky-300">@${escapeHtml(rp.accountName)}</span>` : ''}
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1 mono text-[11px]">
+              <div class="text-slate-400">${t('playerZoneLabel')}: <span class="text-emerald-300">${escapeHtml(rp.zone || '-')}</span></div>
+              <div class="text-slate-400">${t('playerRodLabel')}: <span class="text-sky-300">${rodName(r)}</span></div>
+              <div class="text-slate-400">${t('playerCashLabel')}: <span class="text-amber-300">$${Number(rp.totalEarned) || 0}</span></div>
+              <div class="text-slate-400">${t('playerStatusLabel')}: <span class="text-slate-200">${statusText}</span></div>
+            </div>
+          </div>
+        `;
+        modalEl.classList.remove('hidden');
+      }
+
+      function openBestiaryModal() {
+        gearOpen = false;
+        gearMenu.classList.add('hidden');
+        const all = Object.values(CATCH_ITEMS);
+        const discovered = all.filter((it) => (state.bestiary[it.id] || 0) > 0).length;
+        modalRole.textContent = t('catalogRole');
+        modalTitle.textContent = t('bestiaryTitle', { seen: discovered, total: all.length });
+        modalBody.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${all.map((it) => {
+          const count = state.bestiary[it.id] || 0;
+          const seen = count > 0;
+          return `<div class="rounded-xl p-3 border ${seen ? 'bg-slate-800/80 border-slate-600/70' : 'bg-slate-900/60 border-slate-800 opacity-65'}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold" style="color:${seen ? it.color : '#64748b'}">${seen ? itemName(it) : '???'}</span>
+              <span class="mono text-[10px] text-amber-300">${seen ? `x${count} · $${it.value}` : it.zone.toUpperCase()}</span>
+            </div>
+            <div class="text-[11px] text-slate-400 mt-1">${seen ? itemLore(it) : t('unseenLore')}</div>
+          </div>`;
+        }).join('')}</div>`;
+        modalEl.classList.remove('hidden');
+      }
+
+      function openInventoryModal() {
+        gearOpen = false;
+        gearMenu.classList.add('hidden');
+        modalRole.textContent = t('invRole');
+        modalTitle.textContent = t('inventoryTitle');
+        const entries = Object.entries(state.cargo).filter(([key, n]) => {
+          const { itemId } = parseCargoKey(key);
+          return n > 0 && CATCH_ITEMS[itemId];
+        });
+        const baitRows = Object.values(BAITS).map((b) => {
+          const cnt = state.baits?.[b.id] || 0;
+          const active = state.activeBait === b.id && cnt > 0;
+          return `<div class="flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 border ${active ? 'bg-amber-500/15 border-amber-400/60' : 'bg-slate-800/75 border-slate-700/75'}">
+            <div>
+              <span class="font-bold" style="color:${b.color}">${state.lang === 'en' ? b.nameEn : b.name}</span>
+              <span class="mono text-slate-300 ml-2">x${cnt}</span>
+            </div>
+            <button data-eq-bait="${b.id}" ${cnt <= 0 ? 'disabled' : ''} type="button" class="btn-pill px-2.5 py-1 rounded-lg mono text-[10px] font-bold ${active ? 'bg-emerald-500/25 border border-emerald-400/60 text-emerald-200' : (cnt > 0 ? 'bg-sky-500/20 border border-sky-400/50 text-sky-200' : 'bg-slate-900 border border-slate-800 text-slate-500')}">
+              ${active ? 'AKTYWNA' : (cnt > 0 ? 'ZAŁÓŻ' : 'BRAK')}
+            </button>
+          </div>`;
+        }).join('');
+
+        const cargoRows = entries.length
+          ? entries.map(([key, n]) => {
+              const { itemId, mutId } = parseCargoKey(key);
+              const it = CATCH_ITEMS[itemId];
+              const mut = getMutation(mutId);
+              const unitVal = getCatchValue(it, mutId);
+              const col = mut.id !== 'none' ? mut.color : it.color;
+              return `<div class="flex justify-between rounded-xl bg-slate-800/75 border border-slate-700/75 px-3.5 py-2">
+                <span class="font-semibold" style="color:${col}">${formatCatchLabel(it, mutId)} <span class="mono text-slate-400">x${n}</span></span>
+                <span class="mono text-amber-300">$${n * unitVal} <span class="text-[10px] text-emerald-300">(${mut.mult}x)</span></span>
+              </div>`;
+            }).join('')
+          : `<div class="text-center text-slate-400 py-4">${t('cargoEmptyModal')}</div>`;
+
+        modalBody.innerHTML = `
+          <div class="space-y-4">
+            <div class="space-y-2">
+              <div class="mono text-[10px] font-bold text-amber-300">PRZYNĘTY (AKTYWNA: ${escapeHtml(getActiveBait() ? (state.lang === 'en' ? getActiveBait().nameEn : getActiveBait().name) : 'BRAK')})</div>
+              ${baitRows}
+            </div>
+            <div class="space-y-2">
+              <div class="mono text-[10px] font-bold text-sky-300">ŁADOWNIA</div>
+              ${cargoRows}
+            </div>
+          </div>
+        `;
+        modalBody.querySelectorAll('[data-eq-bait]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const bid = btn.getAttribute('data-eq-bait');
+            if (!bid || (state.baits?.[bid] || 0) <= 0) return;
+            state.activeBait = bid;
+            saveState();
+            openInventoryModal();
+          });
+        });
+        modalEl.classList.remove('hidden');
+      }
+
+      function openNpcModal(npc) {
+        gearOpen = false;
+        gearMenu.classList.add('hidden');
+        if (npc.kind === 'merchant') {
+          const mult = hasTool('deep_magnet') ? 1.15 : 1;
+          const val = Object.entries(state.cargo).reduce((s, [key, n]) => { const { itemId, mutId } = parseCargoKey(key); return s + (CATCH_ITEMS[itemId] ? Math.round(n * getCatchValue(CATCH_ITEMS[itemId], mutId) * mult) : 0); }, 0);
+          modalRole.textContent = t('roleMerchant');
+          modalTitle.textContent = npcName(npc);
+          modalBody.innerHTML = `<div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-4 flex items-center justify-between">
+            <div><div class="mono text-[11px] text-slate-400">${t('cargoValueLbl')}</div><div class="text-lg font-bold mono text-amber-300">$${val}</div></div>
+            <button id="sell-all-btn" type="button" class="btn-pill px-4 py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 mono font-semibold">${t('sellAllBtn')}</button>
+          </div>`;
+          modalEl.classList.remove('hidden');
+          document.getElementById('sell-all-btn')?.addEventListener('click', () => sellAll(npc));
+        } else if (npc.kind === 'angler') {
+          const shopRods = Object.values(RODS).filter((r) => r.shop === npc.shop);
+          const licSectionHtml = npc.shop === 'village'
+            ? `<div class="pt-3 mt-3 border-t border-slate-700/70 space-y-2">
+                <div class="mono text-[10px] font-bold text-amber-300">${t('licensesTitle', { lvl: state.level })}</div>
+                ${Object.values(AREA_ACCESS).map((area) => {
+                  const lic = LICENSES[area.licenseId];
+                  const owned = hasLicense(lic.id);
+                  const lvlOk = state.level >= area.minLevel;
+                  const btnHtml = owned
+                    ? `<span class="px-2.5 py-1 rounded-lg mono text-[10px] font-bold bg-emerald-500/20 border border-emerald-400/50 text-emerald-200">${t('licenseOwnedBadge')}</span>`
+                    : `<button data-npc-lic="${lic.id}" type="button" class="btn-pill shrink-0 px-2.5 py-1.5 rounded-lg mono text-[10px] font-semibold ${lvlOk ? 'bg-amber-500/20 border border-amber-400/50 text-amber-200' : 'bg-rose-950/70 border border-rose-500/45 text-rose-200'}">${lvlOk ? t('buyLicenseBtn', { price: lic.price }) : t('needHigherLvlBtn', { lvl: area.minLevel })}</button>`;
+                  return `<div class="rounded-xl bg-slate-900/75 border border-slate-700/70 p-3 flex items-center justify-between gap-2">
+                    <div>
+                      <div class="font-bold text-white">${areaName(area)} · <span class="text-amber-300">${licenseName(lic)}</span></div>
+                      <div class="text-[11px] text-slate-400">${licenseDesc(lic)} <span class="mono text-sky-300">[${t('reqLevelBadge', { lvl: area.minLevel })}]</span></div>
+                    </div>
+                    ${btnHtml}
+                  </div>`;
+                }).join('')}
+              </div>`
+            : '';
+
+          modalRole.textContent = t('roleAngler');
+          modalTitle.textContent = npcName(npc);
+          modalBody.innerHTML = `<div class="space-y-2.5">${shopRods.map((r) => {
+            const owned = state.ownedRods.includes(r.id);
+            const eq = state.rodId === r.id;
+            const label = eq ? t('equipped') : owned ? t('select') : t('buyPrice', { price: r.price });
+            return `<div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-3.5 flex items-center justify-between gap-3">
+              <div><div class="font-bold" style="color:${r.color}">${rodName(r)}</div><div class="text-slate-400">${rodDesc(r)}</div>
+              <div class="mono text-[10px] text-sky-300 mt-1">${t('statsLine', { ...r, xpPct: Math.round((r.xpBonus || 0) * 100) })}</div></div>
+              <button data-rod="${r.id}" type="button" class="btn-pill shrink-0 px-3 py-2 rounded-xl mono font-semibold bg-sky-500/20 border border-sky-400/50 text-sky-200">${label}</button>
+            </div>`;
+          }).join('')}</div>${licSectionHtml}`;
+          modalEl.classList.remove('hidden');
+          modalBody.querySelectorAll('[data-rod]').forEach((btn) => btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-rod');
+            const r = RODS[id];
+            if (state.ownedRods.includes(id)) {
+              state.rodId = id;
+              saveState();
+              renderHud();
+              sendPlayerStateNow();
+              openNpcModal(npc);
+              return;
+            }
+            if (state.cash < r.price) {
+              showToast(t('notEnoughCash'));
+              return;
+            }
+            state.cash -= r.price;
+            state.ownedRods.push(id);
+            state.rodId = id;
+            saveState();
+            renderHud();
+            sendPlayerStateNow();
+            showToast(t('boughtRod', { name: rodName(r) }));
+            openNpcModal(npc);
+          }));
+          modalBody.querySelectorAll('[data-npc-lic]').forEach((btn) => btn.addEventListener('click', () => {
+            const licId = btn.getAttribute('data-npc-lic');
+            buyLicenseById(licId, () => openNpcModal(npc));
+          }));
+        } else if (npc.kind === 'tools') {
+          const shopTools = Object.values(TOOLS).filter((tl) => tl.shop === npc.shop);
+          modalRole.textContent = t('roleTools');
+          modalTitle.textContent = npcName(npc);
+          modalBody.innerHTML = `<div class="space-y-2.5">${shopTools.map((tl) => {
+            const owned = hasTool(tl.id);
+            return `<div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-3.5 flex items-center justify-between gap-3">
+              <div><div class="font-bold text-lime-300">${toolName(tl)}</div><div class="text-slate-400">${toolDesc(tl)}</div></div>
+              <button data-tool="${tl.id}" type="button" class="btn-pill shrink-0 px-3 py-2 rounded-xl mono font-semibold ${owned ? 'bg-emerald-500/20 border border-emerald-400/50 text-emerald-200' : 'bg-amber-500/20 border border-amber-400/50 text-amber-200'}">${owned ? t('owned') : t('buyPrice', { price: tl.price })}</button>
+            </div>`;
+          }).join('')}</div>`;
+          modalEl.classList.remove('hidden');
+          modalBody.querySelectorAll('[data-tool]').forEach((btn) => btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-tool');
+            const tl = TOOLS[id];
+            if (hasTool(id)) return;
+            if (state.cash < tl.price) {
+              showToast(t('notEnoughCash'));
+              return;
+            }
+            state.cash -= tl.price;
+            state.ownedTools.push(id);
+            saveState();
+            renderHud();
+            showToast(t('boughtTool', { name: toolName(tl) }));
+            openNpcModal(npc);
+          }));
+        } else if (npc.kind === 'mechanic') {
+          const cCost = state.levels.cargo * 180;
+          const sCost = state.levels.speed * 180;
+          modalRole.textContent = t('roleMechanic');
+          modalTitle.textContent = npcName(npc);
+          modalBody.innerHTML = `<div class="space-y-2.5">
+            <div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-3.5 flex justify-between items-center">
+              <div><div class="font-bold text-white">${t('cargoUpgradeTitle', { cap: getCargoCapacity() })}</div><div class="text-slate-400">${t('cargoUpgradeDesc')}</div></div>
+              <button id="upg-cargo" type="button" class="btn-pill px-3 py-2 rounded-xl mono bg-purple-500/20 border border-purple-400/50 text-purple-200">${t('upgradeBtn', { cost: cCost })}</button>
+            </div>
+            <div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-3.5 flex justify-between items-center">
+              <div><div class="font-bold text-white">${t('speedUpgradeTitle', { lvl: state.levels.speed })}</div><div class="text-slate-400">${t('speedUpgradeDesc', { step: SPEED_UPGRADE_STEP })}</div></div>
+              <button id="upg-speed" type="button" class="btn-pill px-3 py-2 rounded-xl mono bg-purple-500/20 border border-purple-400/50 text-purple-200">${t('upgradeBtn', { cost: sCost })}</button>
+            </div>
+          </div>`;
+          modalEl.classList.remove('hidden');
+          document.getElementById('upg-cargo')?.addEventListener('click', () => {
+            if (state.cash < cCost) return showToast(t('notEnoughCash'));
+            state.cash -= cCost;
+            state.levels.cargo += 1;
+            saveState();
+            renderHud();
+            openNpcModal(npc);
+          });
+          document.getElementById('upg-speed')?.addEventListener('click', () => {
+            if (state.cash < sCost) return showToast(t('notEnoughCash'));
+            state.cash -= sCost;
+            state.levels.speed += 1;
+            saveState();
+            renderHud();
+            openNpcModal(npc);
+          });
+        } else if (npc.kind === 'bait') {
+          modalRole.textContent = 'SKLEP Z PRZYNĘTAMI';
+          modalTitle.textContent = npcName(npc);
+          modalBody.innerHTML = `<div class="space-y-2.5">${Object.values(BAITS).map((b) => {
+            const cnt = state.baits?.[b.id] || 0;
+            const active = state.activeBait === b.id && cnt > 0;
+            return `<div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-3.5 flex items-center justify-between gap-3">
+              <div>
+                <div class="font-bold" style="color:${b.color}">${state.lang === 'en' ? b.nameEn : b.name} <span class="mono text-xs text-slate-300">(masz: ${cnt})</span></div>
+                <div class="text-slate-400">${state.lang === 'en' ? b.descEn : b.desc}</div>
+              </div>
+              <div class="flex gap-1.5 shrink-0">
+                <button data-buy-bait="${b.id}" type="button" class="btn-pill px-3 py-2 rounded-xl mono font-semibold bg-amber-500/20 border border-amber-400/50 text-amber-200">KUP x${b.pack} $${b.price}</button>
+                <button data-use-bait="${b.id}" ${cnt <= 0 ? 'disabled' : ''} type="button" class="btn-pill px-2.5 py-2 rounded-xl mono text-[10px] font-bold ${active ? 'bg-emerald-500/25 border border-emerald-400/60 text-emerald-200' : 'bg-sky-500/20 border border-sky-400/50 text-sky-200'}">${active ? 'AKTYWNA' : 'ZAŁÓŻ'}</button>
+              </div>
+            </div>`;
+          }).join('')}</div>`;
+          modalEl.classList.remove('hidden');
+          modalBody.querySelectorAll('[data-buy-bait]').forEach((btn) => btn.addEventListener('click', () => {
+            const bid = btn.getAttribute('data-buy-bait');
+            const b = BAITS[bid];
+            if (!b) return;
+            if (state.cash < b.price) return showToast(t('notEnoughCash'));
+            state.cash -= b.price;
+            state.baits[bid] = (state.baits[bid] || 0) + b.pack;
+            state.activeBait = bid;
+            saveState();
+            renderHud();
+            showToast(`Kupiono ${b.name} x${b.pack}!`);
+            openNpcModal(npc);
+          }));
+          modalBody.querySelectorAll('[data-use-bait]').forEach((btn) => btn.addEventListener('click', () => {
+            const bid = btn.getAttribute('data-use-bait');
+            if ((state.baits?.[bid] || 0) <= 0) return;
+            state.activeBait = bid;
+            saveState();
+            openNpcModal(npc);
+          }));
+        } else {
+          const loreText = npc.kind === 'lore_swamp'
+            ? t('swampLore')
+            : npc.kind === 'lore_canyon'
+              ? t('canyonLore')
+              : t('villageLore');
+          const q = QUESTS[state.questIndex];
+          modalRole.textContent = npcRole(npc);
+          modalTitle.textContent = npcName(npc);
+          modalBody.innerHTML = `<p class="text-slate-300 leading-relaxed mb-3">${loreText}</p>${q ? `<div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-3.5"><div class="font-bold text-white">${questTitle(q)}</div><div class="text-slate-300 mt-0.5">${questDesc(q)}</div><div class="mono text-sky-300 mt-1">${t('progressLine', { cur: state.questProgress, target: q.target, reward: q.rewardCash, xp: q.rewardXp || 40 })}</div></div>` : ''}`;
+          modalEl.classList.remove('hidden');
+        }
+      }
+
+      function applyAccountFromMenu(accName, accPin) {
+        const cleanName = String(accName || '').trim().slice(0, 16);
+        const cleanPin = String(accPin || '').trim().slice(0, 8);
+        if (!cleanName) return;
+        const allAcc = loadAccounts();
+        if (allAcc[cleanName]) {
+          state = sanitizeGameState({ ...allAcc[cleanName].data, accountName: cleanName, nick: cleanName, lang: state.lang });
+          try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
+        } else {
+          state.accountName = cleanName;
+          state.nick = cleanName;
+          allAcc[cleanName] = { pin: cleanPin, data: sanitizeGameState(state), updatedAt: Date.now() };
+          saveAccounts(allAcc);
+          try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
+        }
+        if (wsStatus === 'online') {
+          sendNetPayload({ type: 'account_auth', accountName: cleanName, pin: cleanPin, profile: sanitizeGameState(state) });
+          sendPlayerStateNow();
+        }
+      }
+
+      function renderMainMenu() {
+        if (!mainMenuEl) return;
+        document.getElementById('mm-badge').textContent = t('menuBadge');
+        document.getElementById('mm-subtitle').textContent = t('menuSubtitle');
+        document.getElementById('mm-lang-btn').textContent = t('langBtn');
+        document.getElementById('mm-server-title').textContent = t('menuServerSection');
+        document.getElementById('mm-preset-local').textContent = t('presetLocal');
+        document.getElementById('mm-preset-offline').textContent = t('presetOffline');
+        document.getElementById('mm-ws-label').textContent = t('wsUrlLabel');
+        document.getElementById('mm-account-title').textContent = t('menuAccountSection');
+        document.getElementById('mm-acc-name-label').textContent = t('accountNameLabel');
+        document.getElementById('mm-acc-pin-label').textContent = t('accountPinLabel');
+        document.getElementById('mm-play-offline').textContent = t('menuPlayOffline');
+        document.getElementById('mm-enter-game').textContent = t('menuPlayOnline');
+
+        const urlInput = document.getElementById('mm-ws-url');
+        if (urlInput && document.activeElement !== urlInput) {
+          urlInput.value = getSavedWsUrl();
+        }
+        const nameInput = document.getElementById('mm-acc-name');
+        if (nameInput && document.activeElement !== nameInput) {
+          nameInput.value = state.accountName || state.nick;
+        }
+        const allAcc = loadAccounts();
+        const pinInput = document.getElementById('mm-acc-pin');
+        if (pinInput && document.activeElement !== pinInput) {
+          pinInput.value = allAcc[state.accountName]?.pin || '';
+        }
+
+        const savedBox = document.getElementById('mm-saved-accounts');
+        const names = Object.keys(allAcc);
+        if (savedBox) {
+          savedBox.innerHTML = '';
+          names.forEach((n) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-pill px-2 py-1 rounded-md bg-slate-800 border border-slate-700 mono text-[10px] text-sky-200';
+            btn.textContent = n;
+            btn.addEventListener('click', () => {
+              document.getElementById('mm-acc-name').value = n;
+              document.getElementById('mm-acc-pin').value = allAcc[n]?.pin || '';
+              applyAccountFromMenu(n, allAcc[n]?.pin || '');
+              renderHud();
+              renderMainMenu();
+            });
+            savedBox.appendChild(btn);
+          });
+        }
+      }
+
+      function openMainMenu() {
+        gearOpen = false;
+        gearMenu.classList.add('hidden');
+        closeModal();
+        renderMainMenu();
+        mainMenuEl?.classList.remove('hidden');
+      }
+
+      function closeMainMenu() {
+        mainMenuEl?.classList.add('hidden');
+        renderHud();
+      }
+
+      function applyViewTransform() {
+        canvas.style.transform = state.tilt25d ? 'perspective(1100px) rotateX(9deg) scale(1.03)' : 'none';
+      }
+
+      function resizeCanvas() {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const w = Math.max(320, Math.floor(stageWrap.clientWidth));
+        const h = Math.max(240, Math.floor(stageWrap.clientHeight));
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+
+      function isAdminAccount() {
+        const acc = String(state.accountName || '').trim().toLowerCase();
+        const nick = String(state.nick || '').trim().toLowerCase();
+        return acc === 'halt3n' || nick === 'halt3n';
+      }
+
+      function openAdminModal() {
+        if (!isAdminAccount()) {
+          showToast('Brak uprawnień administratora (wymagane konto: Halt3n).', 2400);
+          return;
+        }
+        gearOpen = false;
+        gearMenu.classList.add('hidden');
+        modalRole.textContent = 'ADMIN PANEL · HALT3N';
+        modalTitle.textContent = 'Panel Administracyjny';
+
+        modalBody.innerHTML = `
+          <div class="space-y-4">
+            <div class="rounded-xl bg-rose-950/40 border border-rose-500/40 p-3.5 flex flex-wrap items-center justify-between gap-2 mono text-xs">
+              <div>
+                <div class="text-[10px] text-rose-300">ZALOGOWANY ADMIN</div>
+                <div class="font-bold text-white">@${escapeHtml(state.accountName || state.nick)} · LV.${state.level} · $${state.cash}</div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button data-adm="cash10k" type="button" class="btn-pill px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200">+$10,000</button>
+                <button data-adm="lvl5" type="button" class="btn-pill px-2.5 py-1.5 rounded-lg bg-fuchsia-500/20 border border-fuchsia-400/50 text-fuchsia-200">+5 LV</button>
+                <button data-adm="all_lic" type="button" class="btn-pill px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-200">ALL LICENSES</button>
+                <button data-adm="all_rods" type="button" class="btn-pill px-2.5 py-1.5 rounded-lg bg-sky-500/20 border border-sky-400/50 text-sky-200">ALL RODS</button>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-3.5 space-y-2.5">
+              <div class="mono text-[10px] font-bold text-sky-300">SPAWN RYBY (VANILLA / MUTACJA)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <select id="adm-fish-id" class="rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs mono text-white">
+                  ${Object.values(CATCH_ITEMS).map((it) => `<option value="${it.id}">${escapeHtml(itemName(it))}</option>`).join('')}
+                </select>
+                <select id="adm-mut-id" class="rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs mono text-white">
+                  ${Object.values(MUTATIONS).map((m) => `<option value="${m.id}">${escapeHtml(mutationName(m))} (${m.mult}x)</option>`).join('')}
+                </select>
+                <button id="adm-spawn-btn" type="button" class="btn-pill px-3 py-2 rounded-xl bg-emerald-500/25 border border-emerald-400/60 text-emerald-200 mono font-bold">DODAJ x3</button>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-3.5 space-y-2.5">
+              <div class="mono text-[10px] font-bold text-amber-300">CZAS ŚWIATA &amp; BROADCAST</div>
+              <div class="flex flex-wrap gap-2">
+                <button data-adm="time_day" type="button" class="btn-pill px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 mono text-amber-300">☀ DZIEŃ</button>
+                <button data-adm="time_night" type="button" class="btn-pill px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 mono text-indigo-300">🌙 NOC</button>
+                <button data-adm="unlock_titles" type="button" class="btn-pill px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 mono text-fuchsia-300">ALL TITLES</button>
+              </div>
+            </div>
+          </div>
+        `;
+        modalEl.classList.remove('hidden');
+
+        modalBody.querySelectorAll('[data-adm]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const act = btn.getAttribute('data-adm');
+            if (act === 'cash10k') {
+              state.cash += 10000;
+              state.totalEarned += 10000;
+            } else if (act === 'lvl5') {
+              state.level = Math.min(999, state.level + 5);
+            } else if (act === 'all_lic') {
+              state.ownedLicenses = Object.keys(LICENSES);
+            } else if (act === 'all_rods') {
+              state.ownedRods = Object.keys(RODS);
+              state.rodId = 'abyss';
+            } else if (act === 'time_day') {
+              state.dayTime = 0.5;
+              sendNetPayload({ type: 'admin_set_time', dayTime: 0.5 });
+            } else if (act === 'time_night') {
+              state.dayTime = 0.05;
+              sendNetPayload({ type: 'admin_set_time', dayTime: 0.05 });
+            } else if (act === 'unlock_titles') {
+              state.unlockedTitles = SERVER_TITLES.map((ti) => ti.id);
+              state.activeTitle = 'abyss_lord';
+            }
+            saveState();
+            renderHud();
+            openAdminModal();
+          });
+        });
+
+        document.getElementById('adm-spawn-btn')?.addEventListener('click', () => {
+          const fishId = document.getElementById('adm-fish-id')?.value || 'vanilla_perch';
+          const mutId = document.getElementById('adm-mut-id')?.value || 'none';
+          const key = cargoKey(fishId, mutId);
+          state.cargo[key] = (state.cargo[key] || 0) + 3;
+          state.bestiary[fishId] = (state.bestiary[fishId] || 0) + 3;
+          saveState();
+          renderHud();
+          showToast(`Admin spawn: +3 ${formatCatchLabel(CATCH_ITEMS[fishId] || CATCH_ITEMS.vanilla_perch, mutId)}`, 2200);
+        });
+
+        const extraBox = document.createElement('div');
+        extraBox.className = 'space-y-3 pt-2 border-t border-slate-700/70';
+        extraBox.innerHTML = `
+          <div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-3.5 space-y-2.5">
+            <div class="mono text-[10px] font-bold text-fuchsia-300">NADaj TYTUŁ GRACZOWI (OG / ADMIN)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="adm-target-nick" type="text" maxlength="16" placeholder="Nick gracza (np. alt3n)" value="${escapeAttr(state.nick)}" class="rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs mono text-white" />
+              <select id="adm-grant-title" class="rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-2 text-xs mono text-white">
+                <option value="og">OG</option>
+                <option value="admin">ADMIN</option>
+              </select>
+              <button id="adm-grant-btn" type="button" class="btn-pill px-3 py-2 rounded-xl bg-fuchsia-500/25 border border-fuchsia-400/60 text-fuchsia-200 mono font-bold">NADaj</button>
+            </div>
+          </div>
+          <div class="rounded-xl bg-slate-800/75 border border-slate-700/75 p-3.5 space-y-2">
+            <div class="mono text-[10px] font-bold text-cyan-300">EVENTY POGODOWE (FISCH STYLE)</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${Object.values(WEATHER_EVENTS).map((ev) => {
+                const active = state.activeEvent === ev.id;
+                return `<button data-adm-ev="${ev.id}" type="button" class="btn-pill px-2.5 py-1.5 rounded-lg mono text-[10px] font-bold ${active ? 'bg-cyan-500/30 border border-cyan-300 text-white' : 'bg-slate-900 border border-slate-700 text-cyan-200'}">${escapeHtml(state.lang === 'en' ? ev.nameEn : ev.name)} (${ev.mult}x)</button>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+        modalBody.firstElementChild?.appendChild(extraBox);
+
+        document.getElementById('adm-grant-btn')?.addEventListener('click', () => {
+          const targetNick = (document.getElementById('adm-target-nick')?.value || '').trim().slice(0, 16);
+          const titleId = document.getElementById('adm-grant-title')?.value || 'og';
+          if (!targetNick) return;
+          state.grantedTitles = state.grantedTitles || {};
+          const arr = new Set(state.grantedTitles[targetNick] || []);
+          arr.add(titleId);
+          state.grantedTitles[targetNick] = Array.from(arr);
+          if (targetNick.toLowerCase() === String(state.nick || '').toLowerCase()) {
+            if (!state.unlockedTitles.includes(titleId)) state.unlockedTitles.push(titleId);
+            state.activeTitle = titleId;
+          }
+          sendNetPayload({ type: 'admin_grant_title', targetNick, titleId });
+          saveState();
+          renderHud();
+          showToast(`Nadano tytuł ${titleId.toUpperCase()} dla ${targetNick}!`, 2400);
+        });
+
+        modalBody.querySelectorAll('[data-adm-ev]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const evId = btn.getAttribute('data-adm-ev');
+            if (!WEATHER_EVENTS[evId]) return;
+            state.activeEvent = evId;
+            sendNetPayload({ type: 'admin_set_event', eventId: evId });
+            saveState();
+            renderHud();
+            showToast(`Event pogodowy: ${WEATHER_EVENTS[evId].name} (${WEATHER_EVENTS[evId].mult}x)`, 2400);
+            openAdminModal();
+          });
+        });
+      }
+
+      function renderHud() {
+        document.getElementById('hud-nick').textContent = state.nick;
+        const adminBtnEl = document.getElementById('btn-admin');
+        if (adminBtnEl) adminBtnEl.classList.toggle('hidden', !isAdminAccount());
+        const hudTitleEl = document.getElementById('hud-title');
+        if (hudTitleEl) hudTitleEl.textContent = getActiveTitleLabel(state.activeTitle);
+        document.getElementById('hud-lvl').textContent = `LV.${state.level} (${state.xp}/${xpForNextLevel(state.level)} XP)`;
+        document.getElementById('hud-cash').textContent = `$${state.cash}`;
+        document.getElementById('hud-cargo').textContent = `${getCargoCount()} / ${getCargoCapacity()}`;
+        document.getElementById('hud-rod').textContent = rodShort(getRod());
+        const evObj = WEATHER_EVENTS[state.activeEvent] || WEATHER_EVENTS.clear;
+        const evLabel = evObj.id !== 'clear' ? ` · ⚡ ${state.lang === 'en' ? evObj.nameEn : evObj.name}` : '';
+        document.getElementById('daytime-badge').textContent = `${getDayPhaseLabel(state.dayTime)}${evLabel}`;
+        document.getElementById('lbl-cash').textContent = t('cash');
+        document.getElementById('lbl-cargo').textContent = t('cargo');
+        document.getElementById('lbl-rod').textContent = t('rod');
+        document.getElementById('lbl-gear').textContent = t('gear');
+        document.getElementById('btn-main-menu').textContent = t('menuBackBtn');
+        document.getElementById('btn-account').textContent = t('accountBtn');
+        document.getElementById('btn-inv').textContent = t('invBtn');
+        document.getElementById('btn-licenses').textContent = t('licBtn');
+        document.getElementById('btn-bestiary').textContent = t('bestiaryBtn');
+        document.getElementById('btn-skin').textContent = t('skinBtn');
+        document.getElementById('btn-full').textContent = t('fullBtn');
+        document.getElementById('btn-reset').textContent = t('resetBtn');
+        document.getElementById('btn-lang').textContent = t('langBtn');
+        document.getElementById('btn-sound').textContent = state.soundOn ? t('soundOn') : t('soundOff');
+        document.getElementById('btn-tilt').textContent = state.tilt25d ? t('view25d') : t('view2d');
+        document.getElementById('btn-center').textContent = state.keepPlayerCenter ? t('centerOn') : t('centerOff');
+
+        const swampGate = checkAreaAccess('swamp');
+        const canyonGate = checkAreaAccess('canyon');
+        document.getElementById('compass-title').textContent = t('compassTitle');
+        document.getElementById('compass-swamp').textContent = `${t('compassSwamp')} ${swampGate.allowed ? '✓' : `[LV.${AREA_ACCESS.swamp.minLevel}·🔒]`}`;
+        document.getElementById('compass-canyon').textContent = `${t('compassCanyon')} ${canyonGate.allowed ? '✓' : `[LV.${AREA_ACCESS.canyon.minLevel}·🔒]`}`;
+
+        document.getElementById('chat-title').textContent = t('chatTitle');
+        document.getElementById('chat-input').placeholder = t('chatPlaceholder');
+        document.getElementById('chat-send-btn').textContent = t('chatSend');
+        document.getElementById('minigame-sub').textContent = t('minigameSub');
+
+        const mpBadge = document.getElementById('mp-badge');
+        if (wsStatus === 'online') {
+          mpBadge.textContent = t('mpOnline', { count: remotePlayers.size + 1 });
+          mpBadge.className = 'mono text-[11px] text-emerald-300';
+        } else if (wsStatus === 'connecting') {
+          mpBadge.textContent = t('mpConnecting');
+          mpBadge.className = 'mono text-[11px] text-amber-300';
+        } else {
+          mpBadge.textContent = t('mpOffline');
+          mpBadge.className = 'mono text-[11px] text-slate-400';
+        }
+
+        const z = t(getCurrentZoneKey());
+        document.getElementById('zone-badge').textContent = `${state.tilt25d ? '2.5D' : '2D'} · ${z}`;
+
+        const q = QUESTS[state.questIndex];
+        document.getElementById('quest-hud').innerHTML = q
+          ? `<div class="mono text-[10px] text-emerald-300">${t('questActive')}</div><div class="font-bold text-white">${questTitle(q)}</div><div class="text-slate-300 mt-0.5">${questDesc(q)}</div><div class="mono text-[11px] text-sky-300 mt-1">${t('progressLine', { cur: state.questProgress, target: q.target, reward: q.rewardCash, xp: q.rewardXp || 40 })}</div>`
+          : `<div class="mono text-[10px] text-emerald-300">${t('questAllDone')}</div>`;
+
+        const near = getNearbyNpc();
+        const prompt = document.getElementById('interact-prompt');
+        if (near && fishing.phase === 'idle') {
+          prompt.textContent = t('talkPrompt', { name: npcName(near), role: npcRole(near) });
+          prompt.classList.remove('hidden');
+        } else {
+          prompt.classList.add('hidden');
+        }
+
+        document.getElementById('hotbar-rod-dot').style.background = getRod().color;
+        document.getElementById('hotbar-rod-name').textContent = rodShort(getRod());
+        document.getElementById('hotbar-rod-stats').textContent = `S${getRod().power}·K${getRod().control}·Sz${getRod().luck}`;
+        const caught = Object.entries(state.cargo)
+          .filter(([key, n]) => {
+            const { itemId } = parseCargoKey(key);
+            return n > 0 && CATCH_ITEMS[itemId];
+          })
+          .map(([key, n]) => {
+            const { itemId, mutId } = parseCargoKey(key);
+            return { item: CATCH_ITEMS[itemId], mutId, n };
+          });
+        [1, 2, 3, 4].forEach((i) => {
+          const btn = document.getElementById(`hotbar-slot-${i}`);
+          const e = caught[i - 1];
+          if (e) {
+            const mut = getMutation(e.mutId);
+            const val = getCatchValue(e.item, e.mutId);
+            const col = mut.id !== 'none' ? mut.color : e.item.color;
+            btn.innerHTML = `<div class="flex justify-between"><span class="mono text-[10px] text-slate-300">${i + 1}</span><span class="mono text-[9px] text-amber-300">x${e.n}</span></div><div class="text-[10px] font-semibold truncate" style="color:${col}">${formatCatchLabel(e.item, e.mutId)}</div><div class="mono text-[9px] text-amber-300">$${e.n * val}</div>`;
+            btn.onclick = () => showToast(`${formatCatchLabel(e.item, e.mutId)} x${e.n} ($${e.n * val})`, 1800);
+          } else {
+            btn.innerHTML = `<span class="mono text-[10px] text-slate-400">${i + 1}</span><span class="text-[10px] text-slate-500">—</span><span class="mono text-[9px] text-slate-600">${t('emptySlot')}</span>`;
+            btn.onclick = null;
+          }
+        });
+      }
+
+      function drawRodVisual(baseX, baseY, angle, rodObj, bobberX = null, bobberY = null, isBite = false, castLift = 0) {
+        const rod = rodObj || RODS.field;
+        const len = 15 + (rod.power || 1) * 0.45;
+        const tipX = baseX + Math.cos(angle - castLift * 0.65) * len;
+        const tipY = baseY + Math.sin(angle - castLift * 0.65) * len - castLift * 8;
+        const midX = (baseX + tipX) * 0.5 + Math.cos(angle - Math.PI * 0.5) * 1.6;
+        const midY = (baseY + tipY) * 0.5 + Math.sin(angle - Math.PI * 0.5) * 1.6 - 1.2;
+
+        ctx.save();
+        // Rękojeść wędki
+        const gripX = baseX + Math.cos(angle) * 4.5;
+        const gripY = baseY + Math.sin(angle) * 4.5;
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(baseX, baseY);
+        ctx.lineTo(gripX, gripY);
+        ctx.stroke();
+
+        // Blank wędki w kolorze wędki
+        ctx.strokeStyle = rod.color || '#cbd5e1';
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.moveTo(gripX, gripY);
+        ctx.quadraticCurveTo(midX, midY, tipX, tipY);
+        ctx.stroke();
+
+        // Końcówka / szczytówka
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Kołowrotek
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.arc(gripX, gripY - 1.5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (bobberX !== null && bobberY !== null) {
+          ctx.strokeStyle = 'rgba(241, 245, 249, 0.78)';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(tipX, tipY);
+          ctx.lineTo(bobberX, bobberY);
+          ctx.stroke();
+
+          ctx.fillStyle = isBite ? '#ef4444' : '#f97316';
+          ctx.beginPath();
+          ctx.arc(bobberX, bobberY, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawCharacterEntity(x, y, radius, nick, levelVal, skin, rodObj = RODS.field, rodAngle = null, bobberX = null, bobberY = null, isBite = false, castLift = 0, titleLabel = '') {
+        if (skin?.aura === 'glow') {
+          ctx.fillStyle = `${skin.color}33`;
+          ctx.beginPath();
+          ctx.arc(x, y, radius + 6, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (skin?.aura === 'ring') {
+          ctx.strokeStyle = skin.color;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(x, y, radius + 5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        const activeAngle = rodAngle !== null ? rodAngle : (player.facingAngle || 0);
+        const showLine = rodAngle !== null && bobberX !== null && bobberY !== null;
+        drawRodVisual(
+          x + Math.cos(activeAngle) * 4,
+          y + Math.sin(activeAngle) * 4 - 1,
+          activeAngle,
+          rodObj,
+          showLine ? bobberX : null,
+          showLine ? bobberY : null,
+          isBite,
+          castLift
+        );
+
+        ctx.fillStyle = skin?.color || '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        if (skin?.hat === 'cap') {
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(x, y - 2, radius * 0.72, Math.PI, 0);
+          ctx.fill();
+        } else if (skin?.hat === 'crown') {
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.moveTo(x - 6, y - radius + 1);
+          ctx.lineTo(x - 4, y - radius - 5);
+          ctx.lineTo(x, y - radius - 1);
+          ctx.lineTo(x + 4, y - radius - 5);
+          ctx.lineTo(x + 6, y - radius + 1);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        if (titleLabel) {
+          ctx.fillStyle = titleLabel === 'ADMIN' ? '#fb7185' : (titleLabel === 'OG' ? '#38bdf8' : '#fbbf24');
+          ctx.font = '700 8px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(titleLabel, x, y - radius - 22);
+        }
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '600 9px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(nick, x, y - radius - 13);
+
+        ctx.fillStyle = '#e879f9';
+        ctx.font = '700 8px "JetBrains Mono", monospace';
+        ctx.fillText(`LV.${Math.max(1, Number(levelVal) || 1)}`, x, y - radius - 4);
+      }
+
+      function drawGateBarrier(x, y, w, h, areaId) {
+        const check = checkAreaAccess(areaId);
+        if (check.allowed) return;
+        const area = AREA_ACCESS[areaId];
+        ctx.save();
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.24)';
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = '#f87171';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(x + 0.5, y + 0.5, Math.max(2, w - 1), Math.max(2, h - 1));
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#fecaca';
+        ctx.font = '700 8px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        const qTag = typeof area.requiredQuestIndex === 'number' && state.questIndex < area.requiredQuestIndex ? ` · Q${area.requiredQuestIndex}` : ''; ctx.fillText(`LV.${area.minLevel}${qTag} · 🔒`, x + w * 0.5, y + h * 0.5 + 3);
+        ctx.restore();
+      }
+
+      function drawWorld(nowSec) {
+        const w = stageWrap.clientWidth;
+        const h = stageWrap.clientHeight;
+        const worldW = COLS * TILE;
+        const worldH = ROWS * TILE;
+        const nightFactor = getNightFactor(state.dayTime);
+        ctx.clearRect(0, 0, w, h);
+        ctx.save();
+        ctx.scale(VIEW_ZOOM, VIEW_ZOOM);
+        ctx.translate(-cam.x, -cam.y);
+
+        ctx.fillStyle = '#235237';
+        ctx.fillRect(0, 0, worldW, worldH);
+
+        const seaX = SEA_START_COL * TILE;
+        ctx.fillStyle = '#d7be88';
+        ctx.fillRect(seaX - 2.6 * TILE, 0, Math.max(0, worldW - (seaX - 2.6 * TILE)), worldH);
+        ctx.fillStyle = '#0e6699';
+        ctx.fillRect(seaX, 0, worldW - seaX, worldH);
+
+        ctx.fillStyle = '#d7be88';
+        ctx.beginPath();
+        ctx.arc(LAKE_CENTER.col * TILE, LAKE_CENTER.row * TILE, LAKE_CENTER.sandRadius * TILE, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1672a1';
+        ctx.beginPath();
+        ctx.arc(LAKE_CENTER.col * TILE, LAKE_CENTER.row * TILE, LAKE_CENTER.waterRadius * TILE, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#785a38';
+        ctx.lineWidth = 22;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(7.4 * TILE, 12.6 * TILE);
+        ctx.lineTo(11.4 * TILE, 12.6 * TILE);
+        ctx.lineTo(12.2 * TILE, 16.5 * TILE);
+        ctx.lineTo(8.2 * TILE, 21.4 * TILE);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(12 * TILE, 14.5 * TILE);
+        ctx.lineTo(15.2 * TILE, 9.2 * TILE);
+        ctx.lineTo(18 * TILE, 5.8 * TILE);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(13.5 * TILE, 20.2 * TILE);
+        ctx.lineTo(17.5 * TILE, 25.0 * TILE);
+        ctx.lineTo(17.5 * TILE, 29.0 * TILE);
+        ctx.stroke();
+
+        ctx.fillStyle = '#1f3b2c';
+        ctx.fillRect(SWAMP_ZONE.x, SWAMP_ZONE.y, SWAMP_ZONE.w, SWAMP_ZONE.h);
+        ctx.strokeStyle = 'rgba(132, 204, 22, 0.25)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(SWAMP_ZONE.x + 2, SWAMP_ZONE.y + 2, SWAMP_ZONE.w - 4, SWAMP_ZONE.h - 4);
+        ctx.fillStyle = '#365314';
+        ctx.beginPath();
+        ctx.ellipse(SWAMP_POOL.col * TILE, SWAMP_POOL.row * TILE, SWAMP_POOL.rx * TILE, SWAMP_POOL.ry * TILE, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1a2e05';
+        ctx.beginPath();
+        ctx.ellipse(SWAMP_POOL.col * TILE, SWAMP_POOL.row * TILE, (SWAMP_POOL.rx - 0.65) * TILE, (SWAMP_POOL.ry - 0.5) * TILE, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#5c3a21';
+        ctx.fillRect(SWAMP_PIER.colStart * TILE, SWAMP_PIER.row * TILE + 2, (SWAMP_PIER.colEnd - SWAMP_PIER.colStart + 0.9) * TILE, TILE - 4);
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(CANYON_ZONE.x, CANYON_ZONE.y, CANYON_ZONE.w, CANYON_ZONE.h);
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.28)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(CANYON_ZONE.x + 2, CANYON_ZONE.y + 2, CANYON_ZONE.w - 4, CANYON_ZONE.h - 4);
+        ctx.fillStyle = '#0e7490';
+        ctx.beginPath();
+        ctx.ellipse(CANYON_POOL.col * TILE, CANYON_POOL.row * TILE, CANYON_POOL.rx * TILE, CANYON_POOL.ry * TILE, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(CANYON_PIER.colStart * TILE, CANYON_PIER.row * TILE + 2, (CANYON_PIER.colEnd - CANYON_PIER.colStart + 0.9) * TILE, TILE - 4);
+
+        ctx.fillStyle = '#7c4d2b';
+        ctx.fillRect(SEA_PIER.colStart * TILE, (SEA_PIER.row - 0.4) * TILE, (SEA_PIER.colEnd - SEA_PIER.colStart + 0.9) * TILE, TILE * 0.8);
+
+        drawGateBarrier(13.5 * TILE, SWAMP_ZONE.y, 12, SWAMP_ZONE.h, 'swamp');
+        drawGateBarrier(13.5 * TILE, CANYON_ZONE.y, 12, CANYON_ZONE.h, 'canyon');
+        drawGateBarrier(seaX - 2.6 * TILE, 8 * TILE, 14, 18 * TILE, 'sea');
+
+        for (const p of VILLAGE_PROPS) {
+          if (p.kind === 'stall') {
+            ctx.fillStyle = '#7c4d2b';
+            ctx.fillRect(p.x - 22, p.y - 4, 44, 18);
+            ctx.fillStyle = p.accent;
+            ctx.fillRect(p.x - 24, p.y - 14, 48, 10);
+          } else if (p.kind === 'rod_rack') {
+            ctx.fillStyle = '#5c3a21';
+            ctx.fillRect(p.x - 20, p.y - 10, 40, 16);
+          } else if (p.kind === 'cottage' || p.kind === 'workshop') {
+            ctx.fillStyle = p.wall;
+            ctx.fillRect(p.x - 28, p.y - 12, 56, 30);
+            ctx.fillStyle = p.roof;
+            ctx.fillRect(p.x - 31, p.y - 22, 62, 14);
+          } else if (p.kind === 'bush') {
+            ctx.fillStyle = '#166534';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.kind === 'reed') {
+            ctx.strokeStyle = '#65a30d';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y + 6);
+            ctx.lineTo(p.x + Math.sin(nowSec * 2 + p.x) * 2, p.y - 8);
+            ctx.stroke();
+          } else if (p.kind === 'lily') {
+            ctx.fillStyle = '#4d7c0f';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 7, 0.25, Math.PI * 1.9);
+            ctx.fill();
+            ctx.fillStyle = '#f472b6';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.kind === 'mushroom') {
+            ctx.fillStyle = '#fef3c7';
+            ctx.fillRect(p.x - 1.5, p.y, 3, 5);
+            ctx.fillStyle = '#a3e635';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 4.5, Math.PI, 0);
+            ctx.fill();
+          } else if (p.kind === 'log') {
+            ctx.fillStyle = '#451a03';
+            ctx.fillRect(p.x - 14, p.y - 4, 28, 8);
+          } else if (p.kind === 'crystal') {
+            const s = p.s || 1;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.moveTo(p.x - 6 * s, p.y + 4 * s);
+            ctx.lineTo(p.x, p.y - 11 * s);
+            ctx.lineTo(p.x + 6 * s, p.y + 4 * s);
+            ctx.closePath();
+            ctx.fill();
+          } else if (p.kind === 'cart') {
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(p.x - 12, p.y - 7, 24, 14);
+            ctx.fillStyle = '#22d3ee';
+            ctx.fillRect(p.x - 5, p.y - 4, 10, 6);
+          } else if (p.kind === 'rock') {
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.ellipse(p.x, p.y, 10, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.kind === 'barrel') {
+            ctx.fillStyle = '#92400e';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.kind === 'lantern') {
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y - 6, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        for (const d of DECOR_HOUSES) {
+          ctx.fillStyle = d.wall;
+          ctx.fillRect(d.x - d.w * 0.5, d.y - d.h * 0.5 + 10, d.w, d.h - 10);
+          ctx.fillStyle = d.roof;
+          ctx.fillRect(d.x - d.w * 0.54, d.y - d.h * 0.5, d.w * 1.08, 16);
+        }
+
+        for (const npc of NPCS) {
+          ctx.fillStyle = npc.color;
+          ctx.beginPath();
+          ctx.arc(npc.x, npc.y, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '600 9px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(npcName(npc), npc.x, npc.y - 14);
+        }
+
+        for (const [rpId, rp] of remotePlayers.entries()) {
+          if (!rp) continue;
+          if (selfNetId && String(rpId) === selfNetId) continue;
+          if (rp.isSelf) continue;
+          if (Math.hypot((rp.x || 0) - player.x, (rp.y || 0) - player.y) < 4 && (rp.nick || '') === state.nick) continue;
+          const fAng = rp.fishing
+            ? Math.atan2(rp.fishing.bobberY - rp.y, rp.fishing.bobberX - rp.x)
+            : (typeof rp.rodAngle === 'number' ? rp.rodAngle : (rp.facingAngle || 0));
+          const rpRod = RODS[rp.rodId] || RODS.field;
+          drawCharacterEntity(
+            rp.x,
+            rp.y,
+            9,
+            rp.nick || 'Gracz',
+            rp.level || 1,
+            rp.skin,
+            rpRod,
+            fAng,
+            rp.fishing ? rp.fishing.bobberX : null,
+            rp.fishing ? rp.fishing.bobberY : null,
+            rp.fishing?.phase === 'bite',
+            0,
+            (state.lang === 'en' && rp.titleLabelEn) ? rp.titleLabelEn : (rp.titleLabel || getActiveTitleLabel(rp.activeTitle))
+          );
+        }
+
+        drawCharacterEntity(
+          player.x,
+          player.y,
+          player.radius,
+          state.nick,
+          state.level,
+          state.skin,
+          getRod(),
+          getCurrentRodAngle(),
+          fishing.phase !== 'idle' ? fishing.bobberX : null,
+          fishing.phase !== 'idle' ? fishing.bobberY : null,
+          fishing.phase === 'bite',
+          fishing.castAnim,
+          getActiveTitleLabel(state.activeTitle)
+        );
+
+        for (const pt of particles) {
+          ctx.globalAlpha = Math.max(0, Math.min(1, pt.life / pt.maxLife));
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        for (const ft of floatingTexts) {
+          const alpha = Math.max(0, Math.min(1, ft.life / (ft.maxLife || 1.5)));
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = ft.color;
+          ctx.font = '700 11px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        }
+        ctx.restore();
+
+        if (nightFactor > 0.02) {
+          ctx.fillStyle = `rgba(6, 13, 28, ${nightFactor.toFixed(3)})`;
+          ctx.fillRect(0, 0, w, h);
+        }
+        const evOverlay = WEATHER_EVENTS[state.activeEvent];
+        if (evOverlay && evOverlay.tint) {
+          ctx.fillStyle = evOverlay.tint;
+          ctx.fillRect(0, 0, w, h);
+        }
+      }
+
+      let lastSec = performance.now() / 1000;
+      let hudAcc = 0;
+
+      function tick(nowMs) {
+        const nowSec = nowMs / 1000;
+        const dt = Math.min(0.05, Math.max(0.001, nowSec - lastSec));
+        lastSec = nowSec;
+        if (!sharedWorldTime || wsStatus !== 'online') { state.dayTime = (state.dayTime + dt / DAY_CYCLE_SECONDS) % 1; }
+
+        if (fishing.castAnim > 0) {
+          fishing.castAnim = Math.max(0, fishing.castAnim - dt * 4.5);
+        }
+
+        const menuOpen = mainMenuEl && !mainMenuEl.classList.contains('hidden');
+        if (!menuOpen && modalEl.classList.contains('hidden') && fishing.phase !== 'reeling') {
+          let ix = 0;
+          let iy = 0;
+          if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
+          if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
+          if (keys.has('KeyW') || keys.has('ArrowUp')) iy -= 1;
+          if (keys.has('KeyS') || keys.has('ArrowDown')) iy += 1;
+          if (ix || iy) {
+            const len = Math.hypot(ix, iy);
+            ix /= len;
+            iy /= len;
+            const spd = getMoveSpeed();
+            const nx = player.x + ix * spd * dt;
+            const ny = player.y + iy * spd * dt;
+            if (!isBlockedAt(nx, player.y)) player.x = nx;
+            if (!isBlockedAt(player.x, ny)) player.y = ny;
+            player.facingAngle = Math.atan2(iy, ix);
+          }
+        }
+
+        if (fishing.phase === 'waiting') {
+          fishing.waitTimer -= dt;
+          if (fishing.waitTimer <= 0) {
+            fishing.phase = 'bite';
+            fishing.biteTimer = 1.65;
+            fishing.pendingCatch = rollCatchItem(fishing.zone);
+            fishing.sweetWidth = Math.min(0.45, getRod().sweetWidth + getLevelSweetBonus());
+            fishing.sweetLeft = 0.22 + Math.random() * (0.56 - fishing.sweetWidth);
+            fishing.markerPos = 0.05;
+            fishing.markerDir = 1;
+            spawnParticles(fishing.bobberX, fishing.bobberY, '#ef4444', 10, 38);
+            playTone(760, 0.12, 'sine', 0.08);
+            sendPlayerStateNow();
+          }
+        } else if (fishing.phase === 'bite' || fishing.phase === 'reeling') {
+          fishing.markerPos += fishing.markerDir * dt * (fishing.phase === 'bite' ? 1.4 : 1.7);
+          if (fishing.markerPos >= 0.96) {
+            fishing.markerPos = 0.96;
+            fishing.markerDir = -1;
+          }
+          if (fishing.markerPos <= 0.04) {
+            fishing.markerPos = 0.04;
+            fishing.markerDir = 1;
+          }
+          if (fishing.phase === 'bite') {
+            fishing.biteTimer -= dt;
+            if (fishing.biteTimer <= 0) cancelFishing(t('biteMissed'));
+          } else {
+            fishing.reelProgress = Math.max(0, fishing.reelProgress - dt * 0.2);
+            if (fishing.reelProgress <= 0) cancelFishing(t('lineSlack'));
+          }
+          minigameEl.classList.remove('hidden');
+          document.getElementById('sweet-spot').style.left = `${(fishing.sweetLeft * 100).toFixed(1)}%`;
+          document.getElementById('sweet-spot').style.width = `${(fishing.sweetWidth * 100).toFixed(1)}%`;
+          document.getElementById('reel-marker').style.left = `${(fishing.markerPos * 100).toFixed(1)}%`;
+          document.getElementById('minigame-label').textContent = fishing.phase === 'bite'
+            ? t('biteLabel')
+            : t('reelingLabel', { pct: Math.round(fishing.reelProgress * 100) });
+        } else {
+          minigameEl.classList.add('hidden');
+        }
+
+        particles = particles.filter((pt) => {
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= 0.92;
+          pt.vy *= 0.92;
+          pt.life -= dt;
+          return pt.life > 0;
+        });
+
+        floatingTexts = floatingTexts.filter((ft) => {
+          ft.y -= 24 * dt;
+          ft.life -= dt;
+          return ft.life > 0;
+        });
+
+        if (wsStatus === 'online') {
+          netSyncAcc += dt;
+          if (netSyncAcc >= 0.08) {
+            netSyncAcc = 0;
+            sendPlayerStateNow();
+          }
+        }
+
+        const viewW = stageWrap.clientWidth / VIEW_ZOOM;
+        const viewH = stageWrap.clientHeight / VIEW_ZOOM;
+        const destX = state.keepPlayerCenter
+          ? player.x - viewW * 0.5
+          : Math.max(0, Math.min(COLS * TILE - viewW, player.x - viewW * 0.5));
+        const destY = state.keepPlayerCenter
+          ? player.y - viewH * 0.5
+          : Math.max(0, Math.min(ROWS * TILE - viewH, player.y - viewH * 0.5));
+        cam.x += (destX - cam.x) * Math.min(1, dt * 16);
+        cam.y += (destY - cam.y) * Math.min(1, dt * 16);
+
+        hudAcc += dt;
+        if (hudAcc >= 0.15) {
+          hudAcc = 0;
+          renderHud();
+        }
+        if (!window.__ccSaveTimer) {
+          window.__ccSaveTimer = setInterval(() => {
+            try { saveState(); } catch {}
+          }, 5000);
+          window.addEventListener('beforeunload', () => { try { saveState(); } catch {} });
+          window.addEventListener('pagehide', () => { try { saveState(); } catch {} });
+        }
+        drawWorld(nowSec);
+        requestAnimationFrame(tick);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('keydown', (e) => {
+        const activeTag = document.activeElement?.tagName;
+        const typingInput = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+        if (typingInput) return;
+        if (mainMenuEl && !mainMenuEl.classList.contains('hidden')) return;
+
+        if (e.code === 'Tab') {
+          e.preventDefault();
+          renderScoreboard();
+          document.getElementById('tab-scoreboard')?.classList.remove('hidden');
+          return;
+        }
+        keys.add(e.code);
+        if (e.code === 'Escape') closeModal();
+        if (e.code === 'KeyE' && modalEl.classList.contains('hidden')) {
+          const n = getNearbyNpc();
+          if (n) openNpcModal(n);
+        }
+        if (e.code === 'KeyQ') openInventoryModal();
+        if (e.code === 'KeyL') openLicensesModal();
+        if (e.code === 'KeyB') openBestiaryModal();
+        if (e.code === 'KeyF') {
+          if (!document.fullscreenElement) {
+            stageWrap.requestFullscreen?.().catch(() => {});
+          } else {
+            document.exitFullscreen?.().catch(() => {});
+          }
+        }
+        if (e.code === 'Space' && modalEl.classList.contains('hidden')) {
+          e.preventDefault();
+          if (fishing.phase !== 'idle') handleFishingAction();
+          else startCastAt(player.x + Math.cos(player.facingAngle) * 75, player.y + Math.sin(player.facingAngle) * 75);
+        }
+      });
+      window.addEventListener('keyup', (e) => { if (e.code === 'Tab') document.getElementById('tab-scoreboard')?.classList.add('hidden'); keys.delete(e.code); });
+      window.addEventListener('blur', () => keys.clear());
+
+      canvas.addEventListener('mousemove', (e) => {
+        const r = canvas.getBoundingClientRect();
+        pointerWorld.x = cam.x + (e.clientX - r.left) / VIEW_ZOOM;
+        pointerWorld.y = cam.y + (e.clientY - r.top) / VIEW_ZOOM;
+      });
+      canvas.addEventListener('mousedown', (e) => {
+        if (e.button !== 0 || !modalEl.classList.contains('hidden')) return;
+        if (mainMenuEl && !mainMenuEl.classList.contains('hidden')) return;
+        const r = canvas.getBoundingClientRect();
+        pointerWorld.x = cam.x + (e.clientX - r.left) / VIEW_ZOOM;
+        pointerWorld.y = cam.y + (e.clientY - r.top) / VIEW_ZOOM;
+        if (fishing.phase === 'idle') {
+          const clickedRemote = getClickedRemotePlayer(pointerWorld.x, pointerWorld.y);
+          if (clickedRemote) {
+            openRemotePlayerProfile(clickedRemote);
+            return;
+          }
+          startCastAt(pointerWorld.x, pointerWorld.y);
+        } else {
+          handleFishingAction();
+        }
+      });
+
+      document.getElementById('chat-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = (chatInputEl?.value || '').trim();
+        if (!text) return;
+        if (chatInputEl) chatInputEl.value = '';
+        appendChatMessage(state.nick, text);
+        sendNetPayload({ type: 'chat', nick: state.nick, text });
+      });
+
+      document.getElementById('btn-chat-toggle')?.addEventListener('click', () => {
+        chatBodyEl?.classList.toggle('hidden');
+      });
+
+      document.getElementById('btn-gear').addEventListener('click', () => {
+        gearOpen = !gearOpen;
+        gearMenu.classList.toggle('hidden', !gearOpen);
+      });
+      document.getElementById('btn-main-menu')?.addEventListener('click', openMainMenu);
+      document.getElementById('btn-profile')?.addEventListener('click', openProfileModal);
+      document.getElementById('btn-admin')?.addEventListener('click', openAdminModal);
+      document.getElementById('btn-account').addEventListener('click', openAccountModal);
+      document.getElementById('btn-inv').addEventListener('click', openInventoryModal);
+      document.getElementById('btn-licenses').addEventListener('click', openLicensesModal);
+      document.getElementById('btn-bestiary').addEventListener('click', openBestiaryModal);
+      document.getElementById('btn-skin').addEventListener('click', openSkinModal);
+      document.getElementById('btn-full').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          stageWrap.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+      document.getElementById('btn-lang').addEventListener('click', () => {
+        state.lang = state.lang === 'pl' ? 'en' : 'pl';
+        saveState();
+        renderHud();
+        renderMainMenu();
+        showToast(t('langSwitched'));
+      });
+      document.getElementById('btn-sound').addEventListener('click', () => {
+        state.soundOn = !state.soundOn;
+        saveState();
+        renderHud();
+      });
+      document.getElementById('btn-tilt').addEventListener('click', () => {
+        state.tilt25d = !state.tilt25d;
+        saveState();
+        applyViewTransform();
+        renderHud();
+      });
+      document.getElementById('btn-center').addEventListener('click', () => {
+        state.keepPlayerCenter = !state.keepPlayerCenter;
+        saveState();
+        renderHud();
+      });
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        const keepAcc = state.accountName || 'alt3n';
+        const keepLang = state.lang;
+        localStorage.removeItem(SAVE_KEY);
+        state = { ...defaultState(), nick: keepAcc, accountName: keepAcc, lang: keepLang };
+        try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
+        syncCurrentAccountStorage();
+        player.x = 9.2 * TILE;
+        player.y = 16.5 * TILE;
+        clickTimestamps.length = 0;
+        antiCheatBlockedUntil = 0;
+        particles = [];
+        floatingTexts = [];
+        cancelFishing();
+        closeModal();
+        applyViewTransform();
+        renderHud();
+        sendPlayerStateNow();
+        showToast(t('resetDone'));
+      });
+      document.getElementById('btn-close-modal').addEventListener('click', closeModal);
+      modalEl.addEventListener('click', (e) => { if (e.target === modalEl) closeModal(); });
+
+      document.getElementById('mm-lang-btn')?.addEventListener('click', () => {
+        state.lang = state.lang === 'pl' ? 'en' : 'pl';
+        saveState();
+        renderHud();
+        renderMainMenu();
+      });
+      document.getElementById('mm-preset-local')?.addEventListener('click', () => {
+        const inp = document.getElementById('mm-ws-url');
+        if (inp) inp.value = 'ws://localhost:8080';
+      });
+      document.getElementById('mm-preset-offline')?.addEventListener('click', () => {
+        const inp = document.getElementById('mm-ws-url');
+        if (inp) inp.value = '';
+      });
+      document.getElementById('mm-play-offline')?.addEventListener('click', () => {
+        const accName = document.getElementById('mm-acc-name')?.value || state.accountName;
+        const accPin = document.getElementById('mm-acc-pin')?.value || '';
+        applyAccountFromMenu(accName, accPin);
+        setSavedWsUrl('');
+        disconnectMultiplayer(true);
+        closeMainMenu();
+      });
+      document.getElementById('mm-enter-game')?.addEventListener('click', () => {
+        const accName = document.getElementById('mm-acc-name')?.value || state.accountName;
+        const accPin = document.getElementById('mm-acc-pin')?.value || '';
+        const wsUrl = (document.getElementById('mm-ws-url')?.value || '').trim();
+        applyAccountFromMenu(accName, accPin);
+        setSavedWsUrl(wsUrl);
+        if (wsUrl) {
+          connectMultiplayer(wsUrl);
+        } else {
+          disconnectMultiplayer(true);
+        }
+        closeMainMenu();
+      });
+
+      applyViewTransform();
+      resizeCanvas();
+      renderChat();
+      cam.x = Math.max(0, player.x - (stageWrap.clientWidth / VIEW_ZOOM) * 0.5);
+      cam.y = Math.max(0, player.y - (stageWrap.clientHeight / VIEW_ZOOM) * 0.5);
+      renderHud();
+      renderMainMenu();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
+cast_and_catch_lvl_rods_xp_8.html
+Wyświetlam cast_and_catch_lvl_rods_xp_8.html.
