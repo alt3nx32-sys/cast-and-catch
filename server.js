@@ -10,6 +10,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 const DATA_DIR = path.join(__dirname, 'data');
 const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
 const HTML_CANDIDATES = [
+  'index_4_fixed_admin_v4_5_2.html',
   'index_4_fixed_admin_v4.html',
   'index_4_fixed_admin_v3.html',
   'cast_and_catch_lvl_rods_xp_8.html'
@@ -26,8 +27,11 @@ const SERVER_TITLES = [
 ];
 
 const DAY_CYCLE_SECONDS = 160;
+const AUTO_EVENTS = ['starfall', 'aurora', 'eclipse', 'storm', 'blood_moon'];
 let worldDayTime = 0.35;
 let worldEvent = 'clear';
+let prevDayTime = worldDayTime;
+let eventExpiresAt = 0;
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -119,7 +123,7 @@ const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
   if (urlPath === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, players: clients.size, dayTime: worldDayTime, event: worldEvent }));
+    res.end(JSON.stringify({ ok: true, players: clients.size, dayTime: worldDayTime, event: worldEvent, eventExpiresAt }));
     return;
   }
   const htmlPath = resolveHtmlFile();
@@ -132,8 +136,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(htmlPath).pipe(res);
 });
 
-// Minimal RFC 6455 WebSocket server (zero external dependencies)
-const clients = new Map(); // id -> { id, socket, state, accountName, isAdmin }
+const clients = new Map();
 
 function computeAcceptKey(secKey) {
   return crypto
@@ -480,7 +483,6 @@ server.on('upgrade', (req, socket) => {
         socket.end();
         break;
       } else if (opcode === 0x9) {
-        // Pong
         const pong = Buffer.alloc(2 + data.length);
         pong[0] = 0x8a;
         pong[1] = data.length;
@@ -501,15 +503,10 @@ server.on('upgrade', (req, socket) => {
   socket.on('error', cleanup);
 });
 
-const AUTO_EVENTS = ['starfall', 'aurora', 'eclipse', 'storm', 'blood_moon'];
-let prevDayTime = worldDayTime;
-let eventExpiresAt = 0;
-
 setInterval(() => {
   prevDayTime = worldDayTime;
   worldDayTime = (worldDayTime + 1 / DAY_CYCLE_SECONDS) % 1;
 
-  // Spawn a random event out of nowhere after night (dawn crossing ~0.20)
   const crossedDawn = (prevDayTime > 0.85 && worldDayTime < 0.2) || (prevDayTime < 0.2 && worldDayTime >= 0.2 && worldEvent === 'clear');
   if (crossedDawn && worldEvent === 'clear' && Math.random() < 0.72) {
     worldEvent = AUTO_EVENTS[Math.floor(Math.random() * AUTO_EVENTS.length)];
