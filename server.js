@@ -320,7 +320,8 @@ function handleMessage(client, rawText) {
   } else if (msg.type === 'admin_set_event') {
     if (!client.isAdmin) return;
     worldEvent = String(msg.eventId || 'clear');
-    broadcastJson({ type: 'world_event', eventId: worldEvent });
+    eventExpiresAt = worldEvent === 'clear' ? 0 : Date.now() + 120000;
+    broadcastJson({ type: 'world_event', eventId: worldEvent, autoSpawned: false });
   } else if (msg.type === 'admin_gift') {
     if (!client.isAdmin) return;
     const targetNick = String(msg.targetNick || '').trim().slice(0, 16);
@@ -500,8 +501,28 @@ server.on('upgrade', (req, socket) => {
   socket.on('error', cleanup);
 });
 
+const AUTO_EVENTS = ['starfall', 'aurora', 'eclipse', 'storm', 'blood_moon'];
+let prevDayTime = worldDayTime;
+let eventExpiresAt = 0;
+
 setInterval(() => {
+  prevDayTime = worldDayTime;
   worldDayTime = (worldDayTime + 1 / DAY_CYCLE_SECONDS) % 1;
+
+  // Spawn a random event out of nowhere after night (dawn crossing ~0.20)
+  const crossedDawn = (prevDayTime > 0.85 && worldDayTime < 0.2) || (prevDayTime < 0.2 && worldDayTime >= 0.2 && worldEvent === 'clear');
+  if (crossedDawn && worldEvent === 'clear' && Math.random() < 0.72) {
+    worldEvent = AUTO_EVENTS[Math.floor(Math.random() * AUTO_EVENTS.length)];
+    eventExpiresAt = Date.now() + 75000;
+    broadcastJson({ type: 'world_event', eventId: worldEvent, autoSpawned: true });
+  }
+
+  if (worldEvent !== 'clear' && eventExpiresAt > 0 && Date.now() > eventExpiresAt) {
+    worldEvent = 'clear';
+    eventExpiresAt = 0;
+    broadcastJson({ type: 'world_event', eventId: worldEvent, autoSpawned: false });
+  }
+
   if (clients.size > 0) {
     broadcastJson({ type: 'world_time', dayTime: worldDayTime });
   }
