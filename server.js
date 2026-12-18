@@ -321,6 +321,51 @@ function handleMessage(client, rawText) {
     if (!client.isAdmin) return;
     worldEvent = String(msg.eventId || 'clear');
     broadcastJson({ type: 'world_event', eventId: worldEvent });
+  } else if (msg.type === 'admin_gift') {
+    if (!client.isAdmin) return;
+    const targetNick = String(msg.targetNick || '').trim().slice(0, 16);
+    if (!targetNick) return;
+    const cashAdd = Math.max(0, Math.min(10000000, Number(msg.cash) || 0));
+    const lvlAdd = Math.max(0, Math.min(500, Number(msg.levels) || 0));
+    const rodId = typeof msg.rodId === 'string' && msg.rodId.trim() ? msg.rodId.trim() : null;
+
+    const matchedKey = Object.keys(accountsStore).find(
+      (k) => k.toLowerCase() === targetNick.toLowerCase() || (accountsStore[k]?.profile?.nick || '').toLowerCase() === targetNick.toLowerCase()
+    ) || targetNick;
+
+    const existing = accountsStore[matchedKey] || { pin: '', grantedTitles: [], profile: sanitizeProfile({}, matchedKey) };
+    const prof = sanitizeProfile(existing.profile || {}, matchedKey);
+    if (cashAdd > 0) {
+      prof.cash = (Number(prof.cash) || 0) + cashAdd;
+      prof.totalEarned = (Number(prof.totalEarned) || 0) + cashAdd;
+    }
+    if (lvlAdd > 0) {
+      prof.level = Math.min(999, (Number(prof.level) || 1) + lvlAdd);
+    }
+    if (rodId) {
+      prof.ownedRods = Array.from(new Set([...(prof.ownedRods || ['field']), rodId]));
+      prof.rodId = rodId;
+    }
+    accountsStore[matchedKey] = { ...existing, profile: prof, updatedAt: Date.now() };
+    saveAccountsStore(accountsStore);
+
+    for (const c of clients.values()) {
+      const cNick = (c.state?.nick || '').toLowerCase();
+      const cAcc = (c.accountName || c.state?.accountName || '').toLowerCase();
+      if (cNick === targetNick.toLowerCase() || cAcc === targetNick.toLowerCase()) {
+        c.state.level = prof.level;
+        c.state.totalEarned = prof.totalEarned;
+        if (rodId) c.state.rodId = rodId;
+        sendJson(c, {
+          type: 'admin_gift',
+          from: client.state?.nick || 'Halt3n',
+          cash: cashAdd,
+          levels: lvlAdd,
+          rodId
+        });
+      }
+    }
+    broadcastJson({ type: 'players_list', players: serializePlayersList(), dayTime: worldDayTime });
   } else if (msg.type === 'admin_grant_title') {
     if (!client.isAdmin) return;
     const targetNick = String(msg.targetNick || '').trim().slice(0, 16);
