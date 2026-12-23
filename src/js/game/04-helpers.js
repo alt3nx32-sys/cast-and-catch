@@ -114,7 +114,7 @@
         { id: 'q1', title: 'Pierwsze Branie', titleEn: 'First Bite', desc: 'Złów 3 dowolne ryby lub przedmioty.', descEn: 'Catch any 3 fish or items.', target: 3, type: 'catch_any', rewardCash: 25, rewardXp: 35 },
         { id: 'q2', title: 'Wyprawa nad Jezioro', titleEn: 'Lake Trip', desc: 'Złów 4 sztuki w jeziorku.', descEn: 'Catch 4 items in the lake.', target: 4, type: 'catch_lake', rewardCash: 50, rewardXp: 65 },
         { id: 'q3', title: 'Morski Połów', titleEn: 'Sea Haul', desc: 'Złów 4 okazy z morza lub pomostu morskiego.', descEn: 'Catch 4 items from the sea or sea pier.', target: 4, type: 'catch_sea', rewardCash: 85, rewardXp: 110 },
-        { id: 'q4', title: 'Sekret Szepczących Bagien', titleEn: 'Whispering Swamp Secret', desc: 'Złów 3 okazy w Szepczących Bagnach (północ).', descEn: 'Catch 3 items in Whispering Swamp (north).', target: 3, type: 'catch_swamp', rewardCash: 135, rewardXp: 165 },
+        { id: 'q4', title: 'Sekret Szepczących Bagien', titleEn: 'Whispering Swamp Secret', desc: 'Złów 3 okazy w Szepczących Bagnach (zachód).', descEn: 'Catch 3 items in Whispering Swamp (west).', target: 3, type: 'catch_swamp', rewardCash: 135, rewardXp: 165 },
         { id: 'q5', title: 'Skarby Szklanych Głębin', titleEn: 'Glass Deeps Treasures', desc: 'Złów 3 okazy w Kopalni Szklanych Głębin (południe).', descEn: 'Catch 3 items in Glass Deeps Mine (south).', target: 3, type: 'catch_canyon', rewardCash: 220, rewardXp: 240 }
       ];
 

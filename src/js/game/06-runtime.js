@@ -40,7 +40,9 @@
           if (ambientParticles.length > 140) break;
           const x = cam.x + Math.random() * viewW;
           const y = cam.y + Math.random() * viewH;
-          if (ev === 'wrath') {
+          if (ev === 'shiny') {
+            ambientParticles.push({ kind: 'star', x, y, vx: (Math.random() - 0.5) * 12, vy: 10 + Math.random() * 18, r: 3 + Math.random() * 4, color: ['#ffffff', '#fde68a', '#a5f3fc', '#f9a8d4'][Math.floor(Math.random() * 4)], life: 1.6, maxLife: 1.6 });
+          } else if (ev === 'wrath') {
             ambientParticles.push({ kind: 'spark', x, y, vx: (Math.random() - 0.5) * 34, vy: -40 - Math.random() * 30, r: 1.4 + Math.random() * 1.8, color: Math.random() < 0.7 ? '#4ade80' : '#064e3b', life: 1.5, maxLife: 1.5 });
           } else if (ev === 'starfall') {
             ambientParticles.push({ kind: 'meteor', x, y, vx: -155 - Math.random() * 70, vy: 125 + Math.random() * 55, r: 1.8, color: '#a5b4fc', life: 0.65, maxLife: 0.65 });

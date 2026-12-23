@@ -1,4 +1,5 @@
       // ---- Totemy: zakup u Totemiarza, użycie u niego lub z ekwipunku ----
+      let totemShopRefresh = null;
       let serverHasTotems = false; // ustawiane z wiadomości „welcome” nowego server.js
       function totemsBlocked() {
         if (wsStatus === 'online' && serverHasTotems) return false;
@@ -23,12 +24,9 @@
           const tt = TOTEMS[btn.getAttribute('data-buy-totem')];
           if (!tt || totemsBlocked()) return;
           if (state.cash < tt.price) return showToast(t('notEnoughCash'));
-          state.cash -= tt.price;
-          state.totems = { ...state.totems, [tt.id]: totemCount(tt.id) + 1 };
-          saveState();
-          renderHud();
-          showToast(bi(`Kupiono ${tt.name}!`, `Bought ${tt.name}!`));
-          reopen();
+          saveState(); // najpierw synchronizacja kasy z serwerem
+          totemShopRefresh = reopen;
+          sendNetPayload({ type: 'buy_totem', totemId: tt.id });
         }));
         modalBody.querySelectorAll('[data-use-totem]').forEach((btn) => btn.addEventListener('click', () => useTotem(btn.getAttribute('data-use-totem'))));
       }

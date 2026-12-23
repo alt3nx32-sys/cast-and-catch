@@ -38,8 +38,10 @@
     <!-- Drogowskaz lokacji na wyspie -->
     <div id="compass-hud" class="pointer-events-none fixed z-20 glass rounded-lg px-2.5 py-1.5 text-[10px] mono text-slate-300 space-y-0.5 hidden sm:block">
       <div id="compass-title" class="text-sky-300 font-bold text-[10px]">SZLAKI NA WYSPIE</div>
-      <div id="compass-swamp" class="text-lime-300">↑ N: Szepczące Bagna</div>
+      <div id="compass-swamp" class="text-lime-300">← W: Szepczące Bagna</div>
       <div id="compass-canyon" class="text-cyan-300">↓ S: Kopalnia Szklanych Głębin</div>
     </div>
+
+    <canvas id="minimap" width="417" height="294" title="M" class="fixed z-20 glass rounded-lg"></canvas>
 
     <div id="fps-counter" class="hidden pointer-events-none fixed z-20 glass rounded-md px-2 py-0.5 mono text-[10px] text-emerald-300">-- FPS</div>

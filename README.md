@@ -1,3 +1,17 @@
+# Przed publikacją (v30)
+
+W Renderze → Environment ustaw:
+
+| zmienna | po co |
+| --- | --- |
+| `ADMIN_TOKEN` | długi, nowy sekret; bez niego panel admina nie działa |
+| `TERMINAL_PASSWORD` | długie, nowe hasło; bez niego komendy terminala nie działają |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | darmowy Render: trwały zapis kont (baza Redis na upstash.com, wartości z sekcji REST API) |
+| `DATA_DIR` | płatny Render z dyskiem trwałym zamiast Upstash: ścieżka montowania dysku |
+
+W logu startu powinno być `[accounts] zapis: Upstash + plik` (przy Upstash).
+Terminal (klawisz ~): `/wycisz`, `/odcisz`, `/usunkonto`. Lista słów filtra: `moderation.js`.
+
 # Cast & Catch – struktura projektu
 
 Gra jest teraz złożona z małych plików w `src/`. Komenda `node build.js` skleja je

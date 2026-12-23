@@ -50,6 +50,11 @@
     #hud-top      { top: calc(var(--st) + 8px); left: calc(var(--sl) + 8px); right: calc(var(--sr) + 8px); }
     #quest-hud    { top: calc(var(--st) + 52px); right: calc(var(--sr) + 8px); }
     #compass-hud  { top: calc(var(--st) + 52px); left: calc(var(--sl) + 8px); }
+    #minimap      { position: fixed; z-index: 20; top: calc(var(--st) + 124px); left: calc(var(--sl) + 8px); width: 180px; cursor: pointer; }
+    #minimap.big  { width: min(560px, 92vw); z-index: 24; }
+    body.compact #minimap { top: calc(var(--st) + 64px); width: 118px; }
+    body.compact.portrait #minimap { top: calc(var(--st) + 92px); }
+    body.compact #minimap.big { width: min(520px, 92vw); max-height: 70vh; object-fit: contain; }
     #gear-wrap    { bottom: calc(var(--sb) + 8px); left: calc(var(--sl) + 8px); }
     #chat-panel   { bottom: calc(var(--sb) + 84px); right: calc(var(--sr) + 8px); }
     #roblox-hotbar{ bottom: calc(var(--sb) + 8px); }
@@ -247,9 +252,11 @@
     <!-- Drogowskaz lokacji na wyspie -->
     <div id="compass-hud" class="pointer-events-none fixed z-20 glass rounded-lg px-2.5 py-1.5 text-[10px] mono text-slate-300 space-y-0.5 hidden sm:block">
       <div id="compass-title" class="text-sky-300 font-bold text-[10px]">SZLAKI NA WYSPIE</div>
-      <div id="compass-swamp" class="text-lime-300">↑ N: Szepczące Bagna</div>
+      <div id="compass-swamp" class="text-lime-300">← W: Szepczące Bagna</div>
       <div id="compass-canyon" class="text-cyan-300">↓ S: Kopalnia Szklanych Głębin</div>
     </div>
+
+    <canvas id="minimap" width="417" height="294" title="M" class="fixed z-20 glass rounded-lg"></canvas>
 
     <div id="fps-counter" class="hidden pointer-events-none fixed z-20 glass rounded-md px-2 py-0.5 mono text-[10px] text-emerald-300">-- FPS</div>
     <!-- Czat multiplayera -->
@@ -446,6 +453,12 @@
           <div id="mm-server-status" class="mm-status" data-state="checking"><span class="mm-dot"></span><span id="mm-status-text">…</span></div>
         </div>
 
+        <details class="text-[11px] text-slate-400">
+          <summary class="cursor-pointer mono">PRYWATNOŚĆ / PRIVACY</summary>
+          <p class="mt-1">Serwer zapisuje nazwę konta, skrót (hash) PIN-u i postęp w grze. Wiadomości z czatu gra nie zapisuje. Adres IP służy do ochrony przed nadużyciami (dostawca hostingu może go notować w logach). Twoja przeglądarka zapamiętuje konto i PIN. Aby usunąć konto, napisz do twórcy gry.</p>
+          <p class="mt-1">The server stores your account name, a hash of your PIN and game progress. The game does not save chat messages. Your IP address is used against abuse (the hosting provider may log it). Your browser remembers the account and PIN. To delete your account, contact the game author.</p>
+        </details>
+
         <div id="mm-tip" class="mm-tip">💡 —</div>
       </div>
     </div>
@@ -456,7 +469,7 @@
       'use strict';
 
       // Wstawiane przez build.js; serwer wpuszcza tylko tę samą wersję.
-      const GAME_VERSION = 'fd786aad97b6';
+      const GAME_VERSION = '127d487ad2e5';
       const SAVE_KEY = 'cast_and_catch_2d_25d_v2';
       const LANGUAGE_DEFAULT_MIGRATION_KEY = 'cast_and_catch_default_english_v1';
       const ACCOUNTS_KEY = 'cast_and_catch_accounts_v1';
@@ -486,10 +499,10 @@
       const CPS_WINDOW_MS = 1000;
       const ANTICHEAT_PENALTY_MS = 1400;
 
-      const SKIN_COLORS = ['#38bdf8', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#fb7185', '#22d3ee', '#facc15', '#f97316', '#e2e8f0'];
-      const SKIN_HATS = ['none', 'cap', 'crown', 'bucket', 'straw', 'beanie', 'captain'];
-      const SKIN_AURAS = ['none', 'glow', 'ring', 'sparkle', 'bubbles'];
-      const SKIN_OUTFITS = ['jacket', 'vest', 'raincoat', 'hoodie'];
+      const SKIN_COLORS = ['#38bdf8', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#fb7185', '#22d3ee', '#facc15', '#f97316', '#e2e8f0', '#ef4444', '#84cc16', '#6366f1', '#475569'];
+      const SKIN_HATS = ['none', 'cap', 'crown', 'bucket', 'straw', 'beanie', 'captain', 'pirate', 'wizard', 'cowboy', 'headphones', 'catears'];
+      const SKIN_AURAS = ['none', 'glow', 'ring', 'sparkle', 'bubbles', 'hearts', 'fire', 'snow'];
+      const SKIN_OUTFITS = ['jacket', 'vest', 'raincoat', 'hoodie', 'suit', 'stripes'];
 
       const LICENSES = {
         sea_pass: {
@@ -507,8 +520,8 @@
           nameEn: 'Swamp License',
           price: 540,
           minLevel: 7,
-          desc: 'Otwiera północny szlak do Szepczących Bagien.',
-          descEn: 'Unlocks the northern trail to Whispering Swamp.'
+          desc: 'Otwiera zachodni szlak do Szepczących Bagien.',
+          descEn: 'Unlocks the western trail to Whispering Swamp.'
         },
         canyon_pass: {
           id: 'canyon_pass',
@@ -578,7 +591,7 @@
           centerOn: 'KEEP PLAYER CENTER: ON', centerOff: 'KEEP PLAYER CENTER: OFF',
           fullBtn: '[F] PEŁNY EKRAN', resetBtn: 'RESET POSTĘPU',
           compassTitle: 'SZLAKI NA WYSPIE',
-          compassSwamp: '↑ N: Szepczące Bagna',
+          compassSwamp: '← W: Szepczące Bagna',
           compassCanyon: '↓ S: Kopalnia Szklanych Głębin',
           day: '☀ DZIEŃ', dawn: '🌅 ŚWIT', dusk: '🌇 ZMIERZCH', night: '🌙 NOC',
           zoneVillage: 'OSADA', zoneLake: 'JEZIORKO', zoneSea: 'MORZE', zoneSeaPier: 'POMOST MORSKI', zoneIsle: 'WYSPA RUN', zoneIslet: 'WYSPA ZGASŁEJ LATARNI', zoneDeep: 'GŁĘBINA',
@@ -724,7 +737,7 @@
           isleQuestAccepted: 'Zlecenie przyjęte: łów na morzu i pomoście!',
           isleQuestDoneLine: 'Wykonane. Kapitan zabierze cię na wyspę.',
           isleQuestDoneToast: 'Zlecenie wykonane! +${reward} i +{xp} XP. Odblokowano rejs na Wyspę Zgasłej Latarni.',
-          capLore6: "Na samym wschodzie, za Wyspą Run, sterczy samotna latarnia. Mówią na nią Zgasła. Mieszka tam pustelnik Tobiasz i nie przyjmuje gości bez tranu. Złów dla niego pięć okazów z morza, a odwiozę cię tam bez pytania o poziom.",
+          capLore6: "Daleko na północy, na otwartym morzu, sterczy samotna latarnia. Mówią na nią Zgasła. Mieszka tam pustelnik Tobiasz i nie przyjmuje gości bez tranu. Złów dla niego pięć okazów z morza, a odwiozę cię tam bez pytania o poziom.",
           isletLore1: "Na mapach tej wyspy nie ma. Marynarze mówią Zgasła Latarnia, bo zbudowano ją dla „Albatrosa”, żeby wracał do domu nawet we mgle. W noc, gdy okręt zginął, lampa przestała płonąć. Od tamtej pory siedzę tu z knotem i czekam na tran.",
           isletLore2: "Tran z ryb morskich pali się blado, ten z głębiny aż błękitnie. Ze zwykłego dorsza wystarczy na jedną noc. Z płaszczki na dwie, ale potem lampa pachnie przez tydzień. Dlatego proszę każdego gościa o ryby, a nie o złoto.",
           isletLore3: "Ten blady ogień na rufie widma, o którym gada Stary Bosman, to nie duch. To ostatni sygnał, jaki zdążyłem wysłać z brzegu. Światło odbiło się od morza i krąży, bo nie ma dokąd wrócić. Jeśli zapalę latarnię, może wreszcie zawinie do portu.",
@@ -811,7 +824,7 @@
           centerOn: 'KEEP PLAYER CENTER: ON', centerOff: 'KEEP PLAYER CENTER: OFF',
           fullBtn: '[F] FULLSCREEN', resetBtn: 'RESET PROGRESS',
           compassTitle: 'ISLAND TRAILS',
-          compassSwamp: '↑ N: Whispering Swamp',
+          compassSwamp: '← W: Whispering Swamp',
           compassCanyon: '↓ S: Glass Deeps Mine',
           day: '☀ DAY', dawn: '🌅 DAWN', dusk: '🌇 DUSK', night: '🌙 NIGHT',
           zoneVillage: 'VILLAGE', zoneLake: 'LAKE', zoneSea: 'SEA', zoneSeaPier: 'SEA PIER', zoneIsle: 'RUNE ISLE', zoneIslet: 'DIMLIGHT ISLE', zoneDeep: 'DEEP SEA',
@@ -957,7 +970,7 @@
           isleQuestAccepted: 'Task accepted: fish at sea or from the sea pier!',
           isleQuestDoneLine: 'Done. The Captain will take you to the island.',
           isleQuestDoneToast: 'Task complete! +${reward} and +{xp} XP. Ferry to Dimlight Isle unlocked.',
-          capLore6: "Far to the east, past Rune Isle, a lonely lighthouse stands. They call it the Dim One. Hermit Tobias lives there and takes no guests without lamp oil. Catch five items at sea for him and I will sail you over, no level questions asked.",
+          capLore6: "Far to the north, out on the open sea, a lonely lighthouse stands. They call it the Dim One. Hermit Tobias lives there and takes no guests without lamp oil. Catch five items at sea for him and I will sail you over, no level questions asked.",
           isletLore1: "This island is not on any chart. Sailors call it the Dimlight, because it was built for the 'Albatross', to bring her home even in fog. The night the ship was lost, the lamp stopped burning. Since then I have sat here with the wick, waiting for oil.",
           isletLore2: "Oil from sea fish burns pale, and from the deep it burns blue. A common cod lasts one night. A ray lasts two, but then the lamp smells for a week. That is why I ask guests for fish and not gold.",
           isletLore3: "That pale fire on the ghost ship's stern, the one the Old Bosun talks about, is no spirit. It is the last signal I managed to send from shore. The light bounced off the sea and keeps circling because it has nowhere to return. If I light the lamp, maybe she will finally dock.",
@@ -1133,7 +1146,8 @@
         storm: { id: 'storm', name: 'Sztorm', nameEn: 'Storm Surge', mult: 1.35, mutBoost: 0.25, waitMult: 0.7, tint: 'rgba(15, 23, 42, 0.28)', desc: 'Fisch event: błyskawiczne brania i silny hol.', descEn: 'Fisch event: fast bites and heavy pulls.' },
         blood_moon: { id: 'blood_moon', name: 'Krwawy Księżyc', nameEn: 'Blood Moon', mult: 2.1, mutBoost: 0.75, waitMult: 0.75, tint: 'rgba(225, 29, 72, 0.18)', desc: 'Fisch event: ekstremalne mnożniki i rzadkie łupy.', descEn: 'Fisch event: extreme multipliers and rare loot.' },
         // totemOnly: nie losuje się sama i admin jej nie włączy – tylko Wrath Totem
-        wrath: { id: 'wrath', name: 'Gniew Otchłani', nameEn: 'Abyssal Wrath', mult: 1.0, luck: 3, totemOnly: true, mutBoost: 0, waitMult: 1.0, tint: 'rgba(16, 120, 60, 0.24)', desc: 'Zielona otchłań: 3x szczęście i mutacja Wrath.', descEn: 'Green abyss: 3x luck and the Wrath mutation.' }
+        wrath: { id: 'wrath', name: 'Gniew Otchłani', nameEn: 'Abyssal Wrath', mult: 1.0, luck: 3, totemOnly: true, mutBoost: 0, waitMult: 1.0, tint: 'rgba(16, 120, 60, 0.24)', desc: 'Zielona otchłań: 3x szczęście i mutacja Wrath.', descEn: 'Green abyss: 3x luck and the Wrath mutation.' },
+        shiny: { id: 'shiny', name: 'Lśniące Niebo', nameEn: 'Shiny Skies', mult: 1.0, luck: 2.5, totemOnly: true, mutBoost: 0, waitMult: 1.0, tint: 'rgba(253, 230, 138, 0.12)', desc: 'Gwiazdy i blask: 2.5x szczęście i mutacja Shiny.', descEn: 'Stars and sparkles: 2.5x luck and the Shiny mutation.' }
       };
 
       const CATCH_ITEMS = {
@@ -1169,12 +1183,14 @@
         neon: { id: 'neon', name: 'Neonowa', nameEn: 'Neon', mult: 2.1, chance: 0.013, color: '#22d3ee' },
         void: { id: 'void', name: 'Otchłanna', nameEn: 'Void', mult: 3.0, chance: 0.0045, color: '#c084fc' },
         radiant: { id: 'radiant', name: 'Radiant', nameEn: 'Radiant', mult: 4.5, chance: 0.0015, color: '#fb7185' },
-        wrath: { id: 'wrath', name: 'Wrath', nameEn: 'Wrath', mult: 2.5, chance: 0.5, color: '#4ade80', eventOnly: 'wrath' }
+        wrath: { id: 'wrath', name: 'Wrath', nameEn: 'Wrath', mult: 2.5, chance: 0.35, color: '#4ade80', eventOnly: 'wrath' },
+        shiny: { id: 'shiny', name: 'Shiny', nameEn: 'Shiny', mult: 2.0, chance: 0.5, color: '#fde68a', eventOnly: 'shiny' }
       };
 
       // ---- Totemy (przywołują pogodę). Cena i czas – to samo w server.js (TOTEM_INFO) ----
       const TOTEMS = {
-        wrath_totem: { id: 'wrath_totem', name: 'Wrath Totem', price: 30000, eventId: 'wrath', minutes: 5, color: '#4ade80', desc: 'Przywołuje Gniew Otchłani na 5 minut: 3x szczęście i mutacja Wrath (2.5x $). Działa dla całego serwera.', descEn: 'Summons Abyssal Wrath for 5 minutes: 3x luck and the Wrath mutation (2.5x $). Affects the whole server.' }
+        wrath_totem: { id: 'wrath_totem', name: 'Wrath Totem', price: 30000, eventId: 'wrath', minutes: 5, color: '#4ade80', desc: 'Przywołuje Gniew Otchłani na 5 minut: 3x szczęście i mutacja Wrath (2.5x $). Działa dla całego serwera.', descEn: 'Summons Abyssal Wrath for 5 minutes: 3x luck and the Wrath mutation (2.5x $). Affects the whole server.' },
+        shiny_totem: { id: 'shiny_totem', name: 'Shiny Totem', price: 15000, eventId: 'shiny', minutes: 5, color: '#fde68a', desc: 'Przywołuje Lśniące Niebo na 5 minut: 2.5x szczęście i 50% szans na mutację Shiny (2x $). Działa dla całego serwera.', descEn: 'Summons Shiny Skies for 5 minutes: 2.5x luck and a 50% chance of the Shiny mutation (2x $). Affects the whole server.' }
       };
       function eventBonusLabel(ev) { return ev.luck ? `${ev.luck}x luck` : `${ev.mult}x`; }
 
@@ -1328,7 +1344,7 @@
         { id: 'q1', title: 'Pierwsze Branie', titleEn: 'First Bite', desc: 'Złów 3 dowolne ryby lub przedmioty.', descEn: 'Catch any 3 fish or items.', target: 3, type: 'catch_any', rewardCash: 25, rewardXp: 35 },
         { id: 'q2', title: 'Wyprawa nad Jezioro', titleEn: 'Lake Trip', desc: 'Złów 4 sztuki w jeziorku.', descEn: 'Catch 4 items in the lake.', target: 4, type: 'catch_lake', rewardCash: 50, rewardXp: 65 },
         { id: 'q3', title: 'Morski Połów', titleEn: 'Sea Haul', desc: 'Złów 4 okazy z morza lub pomostu morskiego.', descEn: 'Catch 4 items from the sea or sea pier.', target: 4, type: 'catch_sea', rewardCash: 85, rewardXp: 110 },
-        { id: 'q4', title: 'Sekret Szepczących Bagien', titleEn: 'Whispering Swamp Secret', desc: 'Złów 3 okazy w Szepczących Bagnach (północ).', descEn: 'Catch 3 items in Whispering Swamp (north).', target: 3, type: 'catch_swamp', rewardCash: 135, rewardXp: 165 },
+        { id: 'q4', title: 'Sekret Szepczących Bagien', titleEn: 'Whispering Swamp Secret', desc: 'Złów 3 okazy w Szepczących Bagnach (zachód).', descEn: 'Catch 3 items in Whispering Swamp (west).', target: 3, type: 'catch_swamp', rewardCash: 135, rewardXp: 165 },
         { id: 'q5', title: 'Skarby Szklanych Głębin', titleEn: 'Glass Deeps Treasures', desc: 'Złów 3 okazy w Kopalni Szklanych Głębin (południe).', descEn: 'Catch 3 items in Glass Deeps Mine (south).', target: 3, type: 'catch_canyon', rewardCash: 220, rewardXp: 240 }
       ];
 
@@ -1600,7 +1616,9 @@
           if (ambientParticles.length > 140) break;
           const x = cam.x + Math.random() * viewW;
           const y = cam.y + Math.random() * viewH;
-          if (ev === 'wrath') {
+          if (ev === 'shiny') {
+            ambientParticles.push({ kind: 'star', x, y, vx: (Math.random() - 0.5) * 12, vy: 10 + Math.random() * 18, r: 3 + Math.random() * 4, color: ['#ffffff', '#fde68a', '#a5f3fc', '#f9a8d4'][Math.floor(Math.random() * 4)], life: 1.6, maxLife: 1.6 });
+          } else if (ev === 'wrath') {
             ambientParticles.push({ kind: 'spark', x, y, vx: (Math.random() - 0.5) * 34, vy: -40 - Math.random() * 30, r: 1.4 + Math.random() * 1.8, color: Math.random() < 0.7 ? '#4ade80' : '#064e3b', life: 1.5, maxLife: 1.5 });
           } else if (ev === 'starfall') {
             ambientParticles.push({ kind: 'meteor', x, y, vx: -155 - Math.random() * 70, vy: 125 + Math.random() * 55, r: 1.8, color: '#a5b4fc', life: 0.65, maxLife: 0.65 });
@@ -1831,7 +1849,7 @@
       // Wyspa Run: osobna wyspa na morzu (dostęp tylko promem od Kapitana). Dok po zachodniej stronie.
       const ENCHANT_ISLE = {
         col: 62.0, row: 18.0, rx: 3.9, ry: 3.0,
-        dock: { colStart: 57.3, colEnd: 58.5, row: 18.9, half: 0.36 }
+        dock: { colStart: 55.8, colEnd: 58.5, row: 18.9, half: 0.36 }
       };
       // Wyspa Zgasłej Latarni: mała wysepka daleko na wschodzie za Wyspą Run. Dostęp: LV.1 + zlecenie Kapitana (isleQuest).
       const ISLET = { col: 86.0, row: 18.0, rx: 10.0, ry: 8.0 };
@@ -2118,6 +2136,45 @@
             ctx.fill();
           }
         }
+        drawCaveIsleDetails();
+      }
+
+      function drawCaveIsleDetails() {
+        const at = (c, r) => [c * TILE, r * TILE];
+        const oval = (x, y, rx, ry, color) => {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        };
+        for (const [c, r] of [[25, 55.6], [26.4, 58.4], [30.8, 58.2], [32.4, 56.2], [27.8, 54.4]]) {
+          const [x, y] = at(c, r);
+          oval(x, y, 26, 13, '#4d7c5a');
+          ctx.fillStyle = '#76a866';
+          for (const d of [-14, -4, 7, 15]) ctx.fillRect(x + d, y - 6, 2, 7);
+        }
+        ctx.strokeStyle = 'rgba(203, 190, 160, 0.7)';
+        ctx.lineWidth = 9;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(...at(25.2, 57.6));
+        ctx.quadraticCurveTo(...at(28.5, 57.4), ...at(31, 55.8));
+        ctx.stroke();
+        for (const [c, r, s] of [[29.9, 54.8, 1.3], [32.2, 54.9, 1.1], [32.9, 55.6, 0.8], [24.6, 56.8, 1], [29.4, 58.9, 0.7], [26, 54.6, 0.8]]) {
+          const [x, y] = at(c, r);
+          oval(x + 3, y + 6, 17 * s, 6 * s, 'rgba(0,0,0,0.2)');
+          oval(x, y, 15 * s, 11 * s, '#475569');
+          oval(x - 3 * s, y - 3 * s, 8 * s, 5 * s, '#94a3b8');
+        }
+        for (const [c, r, color] of [[30.1, 55.3, '#67e8f9'], [31.9, 55.4, '#c4b5fd'], [25.4, 56.6, '#67e8f9'], [28.8, 58.6, '#c4b5fd']]) {
+          const [x, y] = at(c, r);
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(x - 5, y + 4);
+          ctx.lineTo(x, y - 14);
+          ctx.lineTo(x + 5, y + 4);
+          ctx.fill();
+        }
       }
 
       function drawPortals(nowSec) {
@@ -2184,7 +2241,7 @@
           for (let x = east - 20; x > r; x -= 20) ctx.lineTo(x, wob(x));
           ctx.quadraticCurveTo(wob(0), wob(0), wob(r), r);
           for (let y = r; y < H - r; y += 20) ctx.lineTo(wob(y), y);
-          ctx.quadraticCurveTo(wob(0), H - wob(0), r, H - wob(r));
+          ctx.quadraticCurveTo(wob(0), H - wob(0), r, H - wob(r + 300));
           for (let x = r; x < east; x += 20) ctx.lineTo(x, H - wob(x + 300));
           ctx.lineTo(east, H - wob(east + 300));
           ctx.fill();
@@ -2258,8 +2315,8 @@
       }
 
       function getCurrentZoneKey() {
-        if (player.y < 10.6 * TILE && player.x > 13.5 * TILE && player.x < 35 * TILE) return 'zoneSwamp';
-        if (player.y > 23.4 * TILE && player.x > 13.5 * TILE && player.x < 35 * TILE) return 'zoneCanyon';
+        if (onBlob(SWAMP_ZONE, player.x, player.y)) return 'zoneSwamp';
+        if (inBox(CANYON_ZONE, player.x, player.y) || onBlob(CAVE_ISLE, player.x, player.y)) return 'zoneCanyon';
         if (isOnIsle(player.x, player.y, 1.08)) return 'zoneIsle';
         if (isOnIslet(player.x, player.y, 1.08)) return 'zoneIslet';
         if (isOnPier(player.x, player.y, SEA_PIER)) return 'zoneSeaPier';
@@ -2555,7 +2612,7 @@
             state.cash = Number(msg.cash) || 0; // serwer jest źródłem prawdy
             saveState();
             renderHud();
-            showToast(msg.ok ? bi('Kupiono Wrath Totem!', 'Bought Wrath Totem!') : bi(`Serwer widzi tylko $${state.cash} – za mało na totem.`, `The server only sees $${state.cash} – not enough for a totem.`), 3600);
+            showToast(msg.ok ? bi('Kupiono totem!', 'Totem bought!') : bi(`Serwer widzi tylko $${state.cash} – za mało na totem.`, `The server only sees $${state.cash} – not enough for a totem.`), 3600);
             if (!modalEl.classList.contains('hidden') && modalBody.querySelector('[data-buy-totem]')) totemShopRefresh?.();
           } else if (msg.type === 'totem_used' || msg.type === 'totem_denied') {
             state.totems = msg.totems || {};
@@ -2639,7 +2696,7 @@
             const why = { not_allowed: 'To konto nie ma dostępu do panelu admina.', disabled: 'Panel admina jest wyłączony na serwerze (brak ADMIN_TOKEN).', rate_limited: 'Zbyt wiele prób. Odczekaj chwilę.' };
             showToast(why[msg.reason] || 'Nieprawidłowy token admina.', 3000);
           } else if (msg.type === 'welcome' && Array.isArray(msg.players)) {
-            serverHasTotems = Number(msg.totems) >= 2;
+            serverHasTotems = Number(msg.totems) >= 3;
             if (msg.selfId) selfNetId = String(msg.selfId);
             if (Array.isArray(msg.titles) && msg.titles.length) SERVER_TITLES = msg.titles;
             if (WEATHER_EVENTS[msg.event]) state.activeEvent = msg.event;
@@ -2773,7 +2830,7 @@
           if (open && item.id === 'boot') w *= zone === 'deep' ? 0.1 : 0.25;
           if (zone === 'deep' && item.zone === 'sea') w *= 0.35;
           if (item.value >= 50) w *= 1 + rod.rarityBonus + lureBonus + levelLuckBonus + seaRarityBoost;
-          if (item.value >= 50) w *= evLuck; // Wrath: 3x szczęście na rzadkie okazy
+          if (item.value >= 50) w *= evLuck; // pogoda z totemu: więcej szczęścia na rzadkie okazy
           return { item, w };
         });
         const totalW = weighted.reduce((s, x) => s + x.w, 0);
@@ -3866,7 +3923,11 @@
         none: ['BRAK', 'NONE'], cap: ['CZAPKA', 'CAP'], crown: ['KORONA', 'CROWN'], bucket: ['KAPELUSZ RYBAKA', 'BUCKET HAT'],
         straw: ['SŁOMKOWY', 'STRAW HAT'], beanie: ['CZAPKA ZIMOWA', 'BEANIE'], captain: ['KAPITAŃSKA', 'CAPTAIN'],
         glow: ['BLASK', 'GLOW'], ring: ['PIERŚCIEŃ', 'RING'], sparkle: ['ISKRY', 'SPARKLE'], bubbles: ['BAŃKI', 'BUBBLES'],
-        jacket: ['KURTKA', 'JACKET'], vest: ['KAMIZELKA', 'VEST'], raincoat: ['PŁASZCZ', 'RAINCOAT'], hoodie: ['BLUZA', 'HOODIE']
+        jacket: ['KURTKA', 'JACKET'], vest: ['KAMIZELKA', 'VEST'], raincoat: ['PŁASZCZ', 'RAINCOAT'], hoodie: ['BLUZA', 'HOODIE'],
+        pirate: ['PIRACKI', 'PIRATE'], wizard: ['CZARODZIEJ', 'WIZARD'], cowboy: ['KOWBOJSKI', 'COWBOY'],
+        headphones: ['SŁUCHAWKI', 'HEADPHONES'], catears: ['KOCIE USZY', 'CAT EARS'],
+        hearts: ['SERCA', 'HEARTS'], fire: ['OGIEŃ', 'FIRE'], snow: ['ŚNIEG', 'SNOW'],
+        suit: ['GARNITUR', 'SUIT'], stripes: ['PASKI', 'STRIPES']
       };
       function skinName(id) { const n = SKIN_NAMES[id]; return n ? (state.lang === 'en' ? n[1] : n[0]) : id; }
 
@@ -5490,6 +5551,16 @@
           ctx.fillStyle = pal.trim;
           ctx.fillRect(x - 5.6, y + 11.6, 2.6, 2);
           ctx.fillRect(x + 3, y + 11.6, 2.6, 2);
+        } else if (outfit === 'suit') {
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(x - 8, y + 6 + breathe, 16, 8);
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath(); ctx.moveTo(x - 4, y + 6); ctx.lineTo(x + 4, y + 6); ctx.lineTo(x, y + 12); ctx.fill();
+          ctx.fillStyle = col;
+          ctx.fillRect(x - 0.9, y + 6, 1.8, 6);
+        } else if (outfit === 'stripes') {
+          ctx.fillStyle = '#f8fafc';
+          for (const dy of [6.5, 9.5, 12.5]) ctx.fillRect(x - 8, y + dy + breathe, 16, 1.5);
         } else if (outfit === 'raincoat') {
           ctx.fillStyle = pal.accent;
           ctx.fillRect(x - 0.7, y + 7, 1.4, 5.6);
@@ -5609,6 +5680,37 @@
           ctx.beginPath();
           ctx.arc(x, headTop - 1.2, 2.3, 0, Math.PI * 2);
           ctx.fill();
+        } else if (skin?.hat === 'pirate') {
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath(); ctx.moveTo(x - 11, headTop + 4); ctx.quadraticCurveTo(x, headTop - 11, x + 11, headTop + 4); ctx.quadraticCurveTo(x, headTop, x - 11, headTop + 4); ctx.fill();
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath(); ctx.arc(x, headTop - 1, 1.8, 0, Math.PI * 2); ctx.fill();
+        } else if (skin?.hat === 'wizard') {
+          ctx.fillStyle = '#6d28d9';
+          ctx.beginPath(); ctx.moveTo(x - 8, headTop + 3); ctx.lineTo(x + 2, headTop - 14); ctx.lineTo(x + 8, headTop + 3); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(x, headTop + 3, radius * 1.3, 2.4, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(x - 1, headTop - 4, 2.4, 2.4);
+        } else if (skin?.hat === 'cowboy') {
+          ctx.fillStyle = '#92400e';
+          ctx.beginPath(); ctx.ellipse(x, headTop + 3.4, radius * 1.6, 3, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillRect(x - 5.5, headTop - 4, 11, 7);
+          ctx.fillStyle = '#451a03';
+          ctx.fillRect(x - 5.5, headTop + 0.6, 11, 1.6);
+        } else if (skin?.hat === 'headphones') {
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(x, y - 1, radius + 1, Math.PI, 0); ctx.stroke();
+          ctx.fillStyle = col;
+          ctx.fillRect(x - radius - 2.5, y - 3, 4, 7);
+          ctx.fillRect(x + radius - 1.5, y - 3, 4, 7);
+        } else if (skin?.hat === 'catears') {
+          for (const d of [-1, 1]) {
+            for (const [fill, k] of [[hairColor, 1], ['#f9a8d4', 0.55]]) {
+              ctx.fillStyle = fill;
+              ctx.beginPath(); ctx.moveTo(x + d * (5 - 3.5 * k), headTop + 1); ctx.lineTo(x + d * 6.5, headTop + 1 - 8 * k); ctx.lineTo(x + d * (5 + 3.5 * k), headTop + 2); ctx.fill();
+            }
+          }
         } else if (skin?.hat === 'captain') {
           ctx.fillStyle = '#f8fafc';
           ctx.strokeStyle = '#94a3b8';
@@ -5647,6 +5749,27 @@
             ctx.closePath();
             ctx.fill();
           }
+        }
+
+        // Cząsteczki aur: serca, ogień, śnieg
+        if (['hearts', 'fire', 'snow'].includes(skin?.aura)) {
+          for (let i = 0; i < 6; i++) {
+            const ph = (tt * 0.0004 + i / 6 + seed) % 1;
+            const ax = x + Math.sin(i * 2.4 + tt * 0.0015) * (radius + 6);
+            const ay = skin.aura === 'snow' ? y - radius - 12 + ph * 34 : y + 10 - ph * 32;
+            ctx.globalAlpha = 1 - ph * 0.8;
+            ctx.fillStyle = skin.aura === 'hearts' ? '#fb7185' : (skin.aura === 'fire' ? (i % 2 ? '#f97316' : '#facc15') : '#f8fafc');
+            ctx.beginPath();
+            if (skin.aura === 'hearts') {
+              ctx.arc(ax - 1.2, ay, 1.5, 0, Math.PI * 2);
+              ctx.arc(ax + 1.2, ay, 1.5, 0, Math.PI * 2);
+              ctx.moveTo(ax - 2.6, ay + 0.5); ctx.lineTo(ax + 2.6, ay + 0.5); ctx.lineTo(ax, ay + 3.6);
+            } else {
+              ctx.arc(ax, ay, skin.aura === 'fire' ? 2.6 * (1 - ph * 0.6) : 1.4, 0, Math.PI * 2);
+            }
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
         }
 
         // Wędka i ręce na wierzchu, żeby było widać chwyt
@@ -6505,6 +6628,54 @@
         ctx.fillText(`${fish.kg} kg`, x, y + 36);
       }
 
+      // Czteroramienna gwiazdka (błysk).
+      function drawSparkle(x, y, r) {
+        ctx.beginPath();
+        ctx.moveTo(x, y - r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.quadraticCurveTo(x, y, x, y + r);
+        ctx.quadraticCurveTo(x, y, x - r, y);
+        ctx.quadraticCurveTo(x, y, x, y - r);
+        ctx.fill();
+      }
+
+      // Lśniące Niebo: złota poświata, migoczące gwiazdki i spadająca gwiazda.
+      function drawShinySky(w, h, nowSec) {
+        const r = Math.hypot(w, h) / 2;
+        ctx.save();
+        const g = ctx.createRadialGradient(w / 2, h / 2, r * 0.35, w / 2, h / 2, r);
+        g.addColorStop(0, 'rgba(253, 230, 138, 0)');
+        g.addColorStop(1, 'rgba(253, 230, 138, 0.3)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+        const colors = ['#ffffff', '#fde68a', '#a5f3fc', '#f9a8d4'];
+        for (let i = 0; i < 36; i++) {
+          const x = ((i * 0.6180339) % 1) * w;
+          const y = ((i * 0.7548776 + 0.13) % 1) * h;
+          const blink = Math.pow(Math.max(0, Math.sin(nowSec * 2 + i * 2.4)), 3);
+          if (blink < 0.05) continue;
+          ctx.globalAlpha = blink * 0.8;
+          ctx.fillStyle = colors[i % colors.length];
+          drawSparkle(x, y, (3 + (i % 4) * 1.6) * blink);
+        }
+        const cycle = nowSec % 4;
+        if (cycle < 0.8) {
+          const p = cycle / 0.8;
+          const sx = w * (0.2 + ((Math.floor(nowSec / 4) * 0.37) % 0.7)) - p * w * 0.2;
+          const sy = h * 0.08 + p * h * 0.25;
+          ctx.globalAlpha = 1 - p;
+          ctx.strokeStyle = '#fef9c3';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + 46, sy - 30);
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          drawSparkle(sx, sy, 8);
+        }
+        ctx.restore();
+      }
+
       // Gniew Otchłani: pulsujący mrok na brzegach, wir nad ekranem i zielone pęknięcia.
       function drawWrathAbyss(w, h, nowSec) {
         const r = Math.hypot(w, h) / 2;
@@ -6564,7 +6735,7 @@
 
         const seaX = SEA_START_COL * TILE;
         ctx.fillStyle = '#f4d58d';
-        ctx.fillRect(seaX - 2.6 * TILE, 0, Math.max(0, worldW - (seaX - 2.6 * TILE)), worldH);
+        ctx.fillRect(seaX - 2.6 * TILE, 0, 2.6 * TILE, worldH);
         ctx.fillStyle = '#1590d1';
         ctx.fillRect(seaX, 0, worldW - seaX, worldH);
 
@@ -6586,8 +6757,18 @@
           ctx.beginPath();
           blobPath(icx, icy, (I.rx - 0.85) * TILE, (I.ry - 0.7) * TILE, 2.6);
           ctx.fill();
-          ctx.fillStyle = '#7c4d2b';
-          ctx.fillRect(I.dock.colStart * TILE, (I.dock.row - I.dock.half) * TILE, (I.dock.colEnd - I.dock.colStart) * TILE, I.dock.half * 2 * TILE);
+          {
+            const x0 = I.dock.colStart * TILE, x1 = I.dock.colEnd * TILE;
+            const y0 = (I.dock.row - I.dock.half) * TILE, hh = I.dock.half * 2 * TILE;
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+            ctx.fillRect(x0, y0 + 5, x1 - x0, hh);
+            ctx.fillStyle = '#4a2e1b';
+            for (let px = x0 + 2; px < x1 - 20; px += 26) { ctx.fillRect(px, y0 - 4, 5, 8); ctx.fillRect(px, y0 + hh - 2, 5, 10); }
+            ctx.fillStyle = '#8a5a32';
+            ctx.fillRect(x0, y0, x1 - x0, hh);
+            ctx.fillStyle = '#5c3a21';
+            for (let px = x0 + 9; px < x1; px += 9) ctx.fillRect(px, y0, 1.5, hh);
+          }
           ctx.fillStyle = '#334155';
           ctx.beginPath();
           ctx.ellipse(icx, plazaY, 2.9 * TILE, 2.1 * TILE, 0, 0, Math.PI * 2);
@@ -6682,7 +6863,7 @@
         ctx.ellipse(SWAMP_POOL.col * TILE, SWAMP_POOL.row * TILE, (SWAMP_POOL.rx - 0.65) * TILE, (SWAMP_POOL.ry - 0.5) * TILE, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#5c3a21';
-        ctx.fillRect(SWAMP_PIER.colStart * TILE, SWAMP_PIER.row * TILE + 2, (SWAMP_PIER.colEnd - SWAMP_PIER.colStart + 0.9) * TILE, TILE - 4);
+        ctx.fillRect(SWAMP_PIER.colStart * TILE, (SWAMP_PIER.row - 0.5) * TILE + 2, (SWAMP_PIER.colEnd - SWAMP_PIER.colStart + 0.9) * TILE, TILE - 4);
 
         ctx.fillStyle = '#3b3f73';
         ctx.fillRect(CANYON_ZONE.x, CANYON_ZONE.y, CANYON_ZONE.w, CANYON_ZONE.h);
@@ -6694,7 +6875,7 @@
         ctx.ellipse(CANYON_POOL.col * TILE, CANYON_POOL.row * TILE, CANYON_POOL.rx * TILE, CANYON_POOL.ry * TILE, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#475569';
-        ctx.fillRect(CANYON_PIER.colStart * TILE, CANYON_PIER.row * TILE + 2, (CANYON_PIER.colEnd - CANYON_PIER.colStart + 0.9) * TILE, TILE - 4);
+        ctx.fillRect(CANYON_PIER.colStart * TILE, (CANYON_PIER.row - 0.5) * TILE + 2, (CANYON_PIER.colEnd - CANYON_PIER.colStart + 0.9) * TILE, TILE - 4);
 
         ctx.fillStyle = '#7c4d2b';
         ctx.fillRect(SEA_PIER.colStart * TILE, (SEA_PIER.row - 0.4) * TILE, (SEA_PIER.colEnd - SEA_PIER.colStart + 0.9) * TILE, TILE * 0.8);
@@ -7163,7 +7344,9 @@
           ctx.globalAlpha = Math.max(0, ap.life / ap.maxLife) * 0.85;
           ctx.strokeStyle = ap.color;
           ctx.fillStyle = ap.color;
-          if (ap.kind === 'meteor' || ap.kind === 'rain') {
+          if (ap.kind === 'star') {
+            drawSparkle(ap.x, ap.y, ap.r);
+          } else if (ap.kind === 'meteor' || ap.kind === 'rain') {
             ctx.lineWidth = ap.kind === 'meteor' ? 1.8 : 1.1;
             ctx.beginPath();
             ctx.moveTo(ap.x, ap.y);
@@ -7208,6 +7391,79 @@
           ctx.fillRect(0, 0, w, h);
         }
         if (state.activeEvent === 'wrath') drawWrathAbyss(w, h, nowSec);
+        if (state.activeEvent === 'shiny') drawShinySky(w, h, nowSec);
+      }
+
+      // ===== Minimapa (M lub kliknięcie = powiększ) =====
+      // Obejmuje świat w kafelkach: x -38..101, y -32..66. Wnętrze jaskini pokazujemy jako jej wejście.
+      const MINI = { x: -38, y: -32, w: 139, h: 98 };
+      const miniCanvas = document.getElementById('minimap');
+      const miniCtx = miniCanvas.getContext('2d');
+      let miniBig = false;
+      let miniLast = 0;
+
+      function toggleMinimap() { miniBig = !miniBig; miniLast = 0; miniCanvas.classList.toggle('big', miniBig); }
+      miniCanvas.addEventListener('click', toggleMinimap);
+      window.addEventListener('keydown', (e) => {
+        if (e.code !== 'KeyM' || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+        toggleMinimap();
+      });
+
+      function drawMinimap(nowSec) {
+        if (nowSec - miniLast < 0.1) return; // 10 razy na sekundę wystarczy
+        miniLast = nowSec;
+        const c = miniCtx;
+        const s = miniCanvas.width / MINI.w; // piksele na kafelek
+        const px = (col) => (col - MINI.x) * s;
+        const py = (row) => (row - MINI.y) * s;
+        const oval = (col, row, rx, ry, color) => {
+          c.fillStyle = color;
+          c.beginPath();
+          c.ellipse(px(col), py(row), rx * s, ry * s, 0, 0, Math.PI * 2);
+          c.fill();
+        };
+        const rect = (col, row, w, h, color) => { c.fillStyle = color; c.fillRect(px(col), py(row), w * s, h * s); };
+        const label = (text, col, row) => {
+          c.font = `700 ${miniBig ? 17 : 22}px "JetBrains Mono", monospace`;
+          c.textAlign = 'center';
+          c.lineWidth = 4;
+          c.strokeStyle = 'rgba(2, 6, 23, 0.85)';
+          c.strokeText(text, px(col), py(row));
+          c.fillStyle = '#f8fafc';
+          c.fillText(text, px(col), py(row));
+        };
+        const [sx, sy, srx, sry] = blobOf(SWAMP_ZONE).map((v) => v / TILE);
+        const [cx, cy, crx, cry] = blobOf(CAVE_ISLE).map((v) => v / TILE);
+
+        rect(MINI.x, MINI.y, MINI.w, MINI.h, '#0f6fa8');
+        rect(0, 0, SEA_START_COL, ROWS, '#4d8b4a'); // startowa wyspa
+        rect(SEA_PIER.colStart, SEA_PIER.row - 0.7, SEA_PIER.colEnd - SEA_PIER.colStart + 0.9, 1.4, '#c08a52');
+        oval(sx, sy, srx, sry, '#2f6b4f');
+        oval(cx, cy, crx, cry, '#94a3b8');
+        oval(ENCHANT_ISLE.col, ENCHANT_ISLE.row, ENCHANT_ISLE.rx, ENCHANT_ISLE.ry, '#a78bfa');
+        oval(ISLET.col, ISLET.row, ISLET.rx, ISLET.ry, '#d6b878');
+
+        const en = state.lang === 'en';
+        label(en ? 'Village' : 'Osada', 19, 17);
+        label(en ? 'Swamp' : 'Bagna', sx, sy);
+        label(en ? 'Mine' : 'Kopalnia', cx, cy + 7);
+        label(en ? 'Rune Isle' : 'Wyspa Run', ENCHANT_ISLE.col, ENCHANT_ISLE.row - 5);
+        label(en ? 'Lighthouse' : 'Latarnia', ISLET.col, ISLET.row);
+
+        // w jaskini (osobny obszar po prawej) kropka stoi przy wejściu
+        const dot = (x, y, color, r) => {
+          const inCave = inBox(CANYON_ZONE, x, y);
+          const col = inCave ? cx : x / TILE, row = inCave ? cy : y / TILE;
+          c.fillStyle = '#020617';
+          c.beginPath(); c.arc(px(col), py(row), r + 2, 0, Math.PI * 2); c.fill();
+          c.fillStyle = color;
+          c.beginPath(); c.arc(px(col), py(row), r, 0, Math.PI * 2); c.fill();
+        };
+        if (state.boat && !state.boat.aboard) dot(state.boat.x, state.boat.y, '#fb923c', 4);
+        for (const rp of remotePlayers.values()) {
+          if (Number.isFinite(rp.x) && Number.isFinite(rp.y)) dot(rp.x, rp.y, '#38bdf8', 4);
+        }
+        dot(player.x, player.y, '#fde047', 6);
       }
 
       let lastSec = performance.now() / 1000;
@@ -7388,6 +7644,7 @@
           window.addEventListener('pagehide', () => { try { saveState(); } catch {} });
         }
         drawWorld(nowSec);
+        drawMinimap(nowSec);
         updateTalk();
         requestAnimationFrame(tick);
       }
@@ -7739,6 +7996,9 @@
           terminalPrint('/dodajadmin <hasło> [konto]  – dodaje panel admina (bez nazwy: Twoje konto)');
           terminalPrint('/usunadmin <hasło> [konto]   – odbiera panel admina');
           terminalPrint('/ustawtoken <hasło> [token]  – ustawia token admina na stałe');
+          terminalPrint('/wycisz <hasło> <minuty> <nick> – wycisza czat');
+          terminalPrint('/odcisz <hasło> <nick>       – przywraca czat');
+          terminalPrint('/usunkonto <hasło> <nazwa>   – usuwa konto na zawsze');
           terminalPrint('/wyczysc                     – czyści terminal');
         } else if (name === '/wyczysc') {
           terminalOutput.textContent = '';

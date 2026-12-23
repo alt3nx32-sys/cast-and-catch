@@ -155,6 +155,13 @@
               showToast('Event pogodowy dobiegł końca.', 2200);
             }
             renderHud();
+          } else if (msg.type === 'totem_bought') {
+            state.totems = msg.totems || {};
+            state.cash = Number(msg.cash) || 0; // serwer jest źródłem prawdy
+            saveState();
+            renderHud();
+            showToast(msg.ok ? bi('Kupiono totem!', 'Totem bought!') : bi(`Serwer widzi tylko $${state.cash} – za mało na totem.`, `The server only sees $${state.cash} – not enough for a totem.`), 3600);
+            if (!modalEl.classList.contains('hidden') && modalBody.querySelector('[data-buy-totem]')) totemShopRefresh?.();
           } else if (msg.type === 'totem_used' || msg.type === 'totem_denied') {
             state.totems = msg.totems || {};
             saveState();
@@ -237,7 +244,7 @@
             const why = { not_allowed: 'To konto nie ma dostępu do panelu admina.', disabled: 'Panel admina jest wyłączony na serwerze (brak ADMIN_TOKEN).', rate_limited: 'Zbyt wiele prób. Odczekaj chwilę.' };
             showToast(why[msg.reason] || 'Nieprawidłowy token admina.', 3000);
           } else if (msg.type === 'welcome' && Array.isArray(msg.players)) {
-            serverHasTotems = Boolean(msg.totems);
+            serverHasTotems = Number(msg.totems) >= 3;
             if (msg.selfId) selfNetId = String(msg.selfId);
             if (Array.isArray(msg.titles) && msg.titles.length) SERVER_TITLES = msg.titles;
             if (WEATHER_EVENTS[msg.event]) state.activeEvent = msg.event;

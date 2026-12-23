@@ -75,6 +75,45 @@
             ctx.fill();
           }
         }
+        drawCaveIsleDetails();
+      }
+
+      function drawCaveIsleDetails() {
+        const at = (c, r) => [c * TILE, r * TILE];
+        const oval = (x, y, rx, ry, color) => {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        };
+        for (const [c, r] of [[25, 55.6], [26.4, 58.4], [30.8, 58.2], [32.4, 56.2], [27.8, 54.4]]) {
+          const [x, y] = at(c, r);
+          oval(x, y, 26, 13, '#4d7c5a');
+          ctx.fillStyle = '#76a866';
+          for (const d of [-14, -4, 7, 15]) ctx.fillRect(x + d, y - 6, 2, 7);
+        }
+        ctx.strokeStyle = 'rgba(203, 190, 160, 0.7)';
+        ctx.lineWidth = 9;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(...at(25.2, 57.6));
+        ctx.quadraticCurveTo(...at(28.5, 57.4), ...at(31, 55.8));
+        ctx.stroke();
+        for (const [c, r, s] of [[29.9, 54.8, 1.3], [32.2, 54.9, 1.1], [32.9, 55.6, 0.8], [24.6, 56.8, 1], [29.4, 58.9, 0.7], [26, 54.6, 0.8]]) {
+          const [x, y] = at(c, r);
+          oval(x + 3, y + 6, 17 * s, 6 * s, 'rgba(0,0,0,0.2)');
+          oval(x, y, 15 * s, 11 * s, '#475569');
+          oval(x - 3 * s, y - 3 * s, 8 * s, 5 * s, '#94a3b8');
+        }
+        for (const [c, r, color] of [[30.1, 55.3, '#67e8f9'], [31.9, 55.4, '#c4b5fd'], [25.4, 56.6, '#67e8f9'], [28.8, 58.6, '#c4b5fd']]) {
+          const [x, y] = at(c, r);
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(x - 5, y + 4);
+          ctx.lineTo(x, y - 14);
+          ctx.lineTo(x + 5, y + 4);
+          ctx.fill();
+        }
       }
 
       function drawPortals(nowSec) {
@@ -141,7 +180,7 @@
           for (let x = east - 20; x > r; x -= 20) ctx.lineTo(x, wob(x));
           ctx.quadraticCurveTo(wob(0), wob(0), wob(r), r);
           for (let y = r; y < H - r; y += 20) ctx.lineTo(wob(y), y);
-          ctx.quadraticCurveTo(wob(0), H - wob(0), r, H - wob(r));
+          ctx.quadraticCurveTo(wob(0), H - wob(0), r, H - wob(r + 300));
           for (let x = r; x < east; x += 20) ctx.lineTo(x, H - wob(x + 300));
           ctx.lineTo(east, H - wob(east + 300));
           ctx.fill();

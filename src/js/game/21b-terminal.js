@@ -36,6 +36,9 @@
           terminalPrint('/dodajadmin <hasło> [konto]  – dodaje panel admina (bez nazwy: Twoje konto)');
           terminalPrint('/usunadmin <hasło> [konto]   – odbiera panel admina');
           terminalPrint('/ustawtoken <hasło> [token]  – ustawia token admina na stałe');
+          terminalPrint('/wycisz <hasło> <minuty> <nick> – wycisza czat');
+          terminalPrint('/odcisz <hasło> <nick>       – przywraca czat');
+          terminalPrint('/usunkonto <hasło> <nazwa>   – usuwa konto na zawsze');
           terminalPrint('/wyczysc                     – czyści terminal');
         } else if (name === '/wyczysc') {
           terminalOutput.textContent = '';

@@ -184,17 +184,6 @@
           const cashAdd = Math.max(0, Number(document.getElementById('adm-gift-cash')?.value) || 0);
           const lvlAdd = Math.max(0, Number(document.getElementById('adm-gift-lvl')?.value) || 0);
           if (!targetNick) return;
-          if (targetNick.toLowerCase() === String(state.nick || '').toLowerCase() || targetNick.toLowerCase() === String(state.accountName || '').toLowerCase()) {
-            if (cashAdd > 0) {
-              state.cash = (Number(state.cash) || 0) + cashAdd;
-              state.totalEarned = (Number(state.totalEarned) || 0) + cashAdd;
-            }
-            if (lvlAdd > 0) state.level = Math.min(999, (Number(state.level) || 1) + lvlAdd);
-            if (rodId && RODS[rodId]) {
-              state.ownedRods = Array.from(new Set([...(state.ownedRods || ['field']), rodId]));
-              state.rodId = rodId;
-            }
-          }
           sendNetPayload({ type: 'admin_gift', targetNick, cash: cashAdd, levels: lvlAdd, rodId: rodId || null });
           saveState();
           renderHud();

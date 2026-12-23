@@ -1,3 +1,51 @@
+      // Czteroramienna gwiazdka (błysk).
+      function drawSparkle(x, y, r) {
+        ctx.beginPath();
+        ctx.moveTo(x, y - r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.quadraticCurveTo(x, y, x, y + r);
+        ctx.quadraticCurveTo(x, y, x - r, y);
+        ctx.quadraticCurveTo(x, y, x, y - r);
+        ctx.fill();
+      }
+
+      // Lśniące Niebo: złota poświata, migoczące gwiazdki i spadająca gwiazda.
+      function drawShinySky(w, h, nowSec) {
+        const r = Math.hypot(w, h) / 2;
+        ctx.save();
+        const g = ctx.createRadialGradient(w / 2, h / 2, r * 0.35, w / 2, h / 2, r);
+        g.addColorStop(0, 'rgba(253, 230, 138, 0)');
+        g.addColorStop(1, 'rgba(253, 230, 138, 0.3)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+        const colors = ['#ffffff', '#fde68a', '#a5f3fc', '#f9a8d4'];
+        for (let i = 0; i < 36; i++) {
+          const x = ((i * 0.6180339) % 1) * w;
+          const y = ((i * 0.7548776 + 0.13) % 1) * h;
+          const blink = Math.pow(Math.max(0, Math.sin(nowSec * 2 + i * 2.4)), 3);
+          if (blink < 0.05) continue;
+          ctx.globalAlpha = blink * 0.8;
+          ctx.fillStyle = colors[i % colors.length];
+          drawSparkle(x, y, (3 + (i % 4) * 1.6) * blink);
+        }
+        const cycle = nowSec % 4;
+        if (cycle < 0.8) {
+          const p = cycle / 0.8;
+          const sx = w * (0.2 + ((Math.floor(nowSec / 4) * 0.37) % 0.7)) - p * w * 0.2;
+          const sy = h * 0.08 + p * h * 0.25;
+          ctx.globalAlpha = 1 - p;
+          ctx.strokeStyle = '#fef9c3';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + 46, sy - 30);
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          drawSparkle(sx, sy, 8);
+        }
+        ctx.restore();
+      }
+
       // Gniew Otchłani: pulsujący mrok na brzegach, wir nad ekranem i zielone pęknięcia.
       function drawWrathAbyss(w, h, nowSec) {
         const r = Math.hypot(w, h) / 2;
@@ -57,7 +105,7 @@
 
         const seaX = SEA_START_COL * TILE;
         ctx.fillStyle = '#f4d58d';
-        ctx.fillRect(seaX - 2.6 * TILE, 0, Math.max(0, worldW - (seaX - 2.6 * TILE)), worldH);
+        ctx.fillRect(seaX - 2.6 * TILE, 0, 2.6 * TILE, worldH);
         ctx.fillStyle = '#1590d1';
         ctx.fillRect(seaX, 0, worldW - seaX, worldH);
 
@@ -79,8 +127,18 @@
           ctx.beginPath();
           blobPath(icx, icy, (I.rx - 0.85) * TILE, (I.ry - 0.7) * TILE, 2.6);
           ctx.fill();
-          ctx.fillStyle = '#7c4d2b';
-          ctx.fillRect(I.dock.colStart * TILE, (I.dock.row - I.dock.half) * TILE, (I.dock.colEnd - I.dock.colStart) * TILE, I.dock.half * 2 * TILE);
+          {
+            const x0 = I.dock.colStart * TILE, x1 = I.dock.colEnd * TILE;
+            const y0 = (I.dock.row - I.dock.half) * TILE, hh = I.dock.half * 2 * TILE;
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+            ctx.fillRect(x0, y0 + 5, x1 - x0, hh);
+            ctx.fillStyle = '#4a2e1b';
+            for (let px = x0 + 2; px < x1 - 20; px += 26) { ctx.fillRect(px, y0 - 4, 5, 8); ctx.fillRect(px, y0 + hh - 2, 5, 10); }
+            ctx.fillStyle = '#8a5a32';
+            ctx.fillRect(x0, y0, x1 - x0, hh);
+            ctx.fillStyle = '#5c3a21';
+            for (let px = x0 + 9; px < x1; px += 9) ctx.fillRect(px, y0, 1.5, hh);
+          }
           ctx.fillStyle = '#334155';
           ctx.beginPath();
           ctx.ellipse(icx, plazaY, 2.9 * TILE, 2.1 * TILE, 0, 0, Math.PI * 2);
@@ -175,7 +233,7 @@
         ctx.ellipse(SWAMP_POOL.col * TILE, SWAMP_POOL.row * TILE, (SWAMP_POOL.rx - 0.65) * TILE, (SWAMP_POOL.ry - 0.5) * TILE, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#5c3a21';
-        ctx.fillRect(SWAMP_PIER.colStart * TILE, SWAMP_PIER.row * TILE + 2, (SWAMP_PIER.colEnd - SWAMP_PIER.colStart + 0.9) * TILE, TILE - 4);
+        ctx.fillRect(SWAMP_PIER.colStart * TILE, (SWAMP_PIER.row - 0.5) * TILE + 2, (SWAMP_PIER.colEnd - SWAMP_PIER.colStart + 0.9) * TILE, TILE - 4);
 
         ctx.fillStyle = '#3b3f73';
         ctx.fillRect(CANYON_ZONE.x, CANYON_ZONE.y, CANYON_ZONE.w, CANYON_ZONE.h);
@@ -187,7 +245,7 @@
         ctx.ellipse(CANYON_POOL.col * TILE, CANYON_POOL.row * TILE, CANYON_POOL.rx * TILE, CANYON_POOL.ry * TILE, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#475569';
-        ctx.fillRect(CANYON_PIER.colStart * TILE, CANYON_PIER.row * TILE + 2, (CANYON_PIER.colEnd - CANYON_PIER.colStart + 0.9) * TILE, TILE - 4);
+        ctx.fillRect(CANYON_PIER.colStart * TILE, (CANYON_PIER.row - 0.5) * TILE + 2, (CANYON_PIER.colEnd - CANYON_PIER.colStart + 0.9) * TILE, TILE - 4);
 
         ctx.fillStyle = '#7c4d2b';
         ctx.fillRect(SEA_PIER.colStart * TILE, (SEA_PIER.row - 0.4) * TILE, (SEA_PIER.colEnd - SEA_PIER.colStart + 0.9) * TILE, TILE * 0.8);
@@ -656,7 +714,9 @@
           ctx.globalAlpha = Math.max(0, ap.life / ap.maxLife) * 0.85;
           ctx.strokeStyle = ap.color;
           ctx.fillStyle = ap.color;
-          if (ap.kind === 'meteor' || ap.kind === 'rain') {
+          if (ap.kind === 'star') {
+            drawSparkle(ap.x, ap.y, ap.r);
+          } else if (ap.kind === 'meteor' || ap.kind === 'rain') {
             ctx.lineWidth = ap.kind === 'meteor' ? 1.8 : 1.1;
             ctx.beginPath();
             ctx.moveTo(ap.x, ap.y);
@@ -701,5 +761,6 @@
           ctx.fillRect(0, 0, w, h);
         }
         if (state.activeEvent === 'wrath') drawWrathAbyss(w, h, nowSec);
+        if (state.activeEvent === 'shiny') drawShinySky(w, h, nowSec);
       }
 

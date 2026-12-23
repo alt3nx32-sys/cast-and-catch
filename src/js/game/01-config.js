@@ -29,10 +29,10 @@
       const CPS_WINDOW_MS = 1000;
       const ANTICHEAT_PENALTY_MS = 1400;
 
-      const SKIN_COLORS = ['#38bdf8', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#fb7185', '#22d3ee', '#facc15', '#f97316', '#e2e8f0'];
-      const SKIN_HATS = ['none', 'cap', 'crown', 'bucket', 'straw', 'beanie', 'captain'];
-      const SKIN_AURAS = ['none', 'glow', 'ring', 'sparkle', 'bubbles'];
-      const SKIN_OUTFITS = ['jacket', 'vest', 'raincoat', 'hoodie'];
+      const SKIN_COLORS = ['#38bdf8', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#fb7185', '#22d3ee', '#facc15', '#f97316', '#e2e8f0', '#ef4444', '#84cc16', '#6366f1', '#475569'];
+      const SKIN_HATS = ['none', 'cap', 'crown', 'bucket', 'straw', 'beanie', 'captain', 'pirate', 'wizard', 'cowboy', 'headphones', 'catears'];
+      const SKIN_AURAS = ['none', 'glow', 'ring', 'sparkle', 'bubbles', 'hearts', 'fire', 'snow'];
+      const SKIN_OUTFITS = ['jacket', 'vest', 'raincoat', 'hoodie', 'suit', 'stripes'];
 
       const LICENSES = {
         sea_pass: {
@@ -50,8 +50,8 @@
           nameEn: 'Swamp License',
           price: 540,
           minLevel: 7,
-          desc: 'Otwiera północny szlak do Szepczących Bagien.',
-          descEn: 'Unlocks the northern trail to Whispering Swamp.'
+          desc: 'Otwiera zachodni szlak do Szepczących Bagien.',
+          descEn: 'Unlocks the western trail to Whispering Swamp.'
         },
         canyon_pass: {
           id: 'canyon_pass',

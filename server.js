@@ -6,6 +6,9 @@
  * Zmienne środowiskowe:
  *   PORT, HOST          – adres nasłuchu (domyślnie 0.0.0.0:8080)
  *   ADMIN_TOKEN         – token admina. BEZ niego panel admina jest wyłączony.
+ *   TERMINAL_PASSWORD   – hasło komend terminala (~). BEZ niego komendy są wyłączone.
+ *   UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN – trwały zapis kont w Upstash (np. darmowy Render)
+ *   DATA_DIR            – katalog z kontami (np. dysk trwały na płatnym Renderze)
  *   ALLOWED_ORIGINS     – lista originów po przecinku (np. https://moja-gra.pl); puste = bez sprawdzania
  *   TRUST_PROXY=1       – bierz IP z nagłówka X-Forwarded-For (gdy stoisz za tunelem / proxy)
  *   MAX_CLIENTS         – limit jednoczesnych połączeń (domyślnie 200)
@@ -15,18 +18,25 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
+const { censor, isBadName } = require('./moderation');
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
-let ADMIN_TOKEN = String(process.env.ADMIN_TOKEN || 'moj_tajny_token');
-const TERMINAL_PASSWORD = String(process.env.TERMINAL_PASSWORD || '6yLBN-A4YWJ-KKcWZ-oajiz');
+let ADMIN_TOKEN = String(process.env.ADMIN_TOKEN || '');
+const TERMINAL_PASSWORD = String(process.env.TERMINAL_PASSWORD || '');
 const ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')
   .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const MAX_CLIENTS = Number(process.env.MAX_CLIENTS || 200);
 const MAX_CONN_PER_IP = Number(process.env.MAX_CONN_PER_IP || 10);
 
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const REDIS_URL = String(process.env.UPSTASH_REDIS_REST_URL || '');
+const REDIS_TOKEN = String(process.env.UPSTASH_REDIS_REST_TOKEN || '');
+const REDIS_KEY = 'castandcatch:accounts';
+const REMOTE = Boolean(REDIS_URL && REDIS_TOKEN);
+const SAVE_DELAY_MS = REMOTE ? 60000 : 1500; // oszczędza darmowy limit bazy
 const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
 const HTML_CANDIDATES = [
   'index2.html',
@@ -94,7 +104,10 @@ const NPC_QUEST_TARGETS = {
   kora_sea: 6, kora_tuna: 3, kora_rich: 2
 };
 // Totemy – cena i czas muszą zgadzać się z TOTEMS w src/js/game/03-game-data.js.
-const TOTEM_INFO = { wrath_totem: { price: 30000, eventId: 'wrath', ms: 5 * 60 * 1000 } };
+const TOTEM_INFO = { 
+  wrath_totem: { name: 'Wrath Totem', weather: 'Gniew Otchłani', price: 30000, eventId: 'wrath', ms: 5 * 60 * 1000 },
+  shiny_totem: { name: 'Shiny Totem', weather: 'Lśniące Niebo', price: 15000, eventId: 'shiny', ms: 5 * 60 * 1000 }
+};
 const TOTEM_IDS = new Set(Object.keys(TOTEM_INFO));
 const BOAT_SELL_RATE = 0.6; // musi się zgadzać z BOAT_SELL_RATE w src/js/game/03-game-data.js
 const BOAT_INFO = {
@@ -106,10 +119,10 @@ const BOAT_INFO = {
 const ENCHANT_IDS = new Set(['swiftbite', 'steady', 'grip', 'midas', 'fortune', 'mutagen', 'scholar']);
 const ENCHANT_MAX_LVL = 3;
 const ENCHANT_SLOTS = { field: 1, steel: 2, titan: 2, peat: 2, bogfang: 3, quartz: 3, abyss: 4, runic: 4, stormcaller: 4, leviathan: 5 };
-const SKIN_COLORS = ['#38bdf8', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#fb7185', '#22d3ee', '#facc15', '#f97316', '#e2e8f0'];
-const SKIN_HATS = ['none', 'cap', 'crown', 'bucket', 'straw', 'beanie', 'captain'];
-const SKIN_AURAS = ['none', 'glow', 'ring', 'sparkle', 'bubbles'];
-const SKIN_OUTFITS = ['jacket', 'vest', 'raincoat', 'hoodie'];
+const SKIN_COLORS = ['#38bdf8', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#fb7185', '#22d3ee', '#facc15', '#f97316', '#e2e8f0', '#ef4444', '#84cc16', '#6366f1', '#475569'];
+const SKIN_HATS = ['none', 'cap', 'crown', 'bucket', 'straw', 'beanie', 'captain', 'pirate', 'wizard', 'cowboy', 'headphones', 'catears'];
+const SKIN_AURAS = ['none', 'glow', 'ring', 'sparkle', 'bubbles', 'hearts', 'fire', 'snow'];
+const SKIN_OUTFITS = ['jacket', 'vest', 'raincoat', 'hoodie', 'suit', 'stripes'];
 const KEY_RE = /^[\w:.\-|]{1,64}$/;
 
 const SERVER_TITLES = [
@@ -201,6 +214,44 @@ function loadAccountsStore() {
 let saveTimer = null;
 let saveDirty = false;
 
+async function redis(command) {
+  const res = await fetch(REDIS_URL, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${REDIS_TOKEN}` },
+    body: JSON.stringify(command),
+    signal: AbortSignal.timeout(15000)
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+  return data.result;
+}
+
+let remoteQueue = Promise.resolve();
+function pushRemote() {
+  const packed = zlib.gzipSync(JSON.stringify(accountsStore)).toString('base64');
+  remoteQueue = remoteQueue
+    .then(() => redis(['SET', REDIS_KEY, packed]))
+    .catch((err) => {
+      console.error('[accounts] zapis do Upstash nie powiódł się:', err.message);
+      scheduleSave();
+    });
+  return remoteQueue;
+}
+
+// Baza ma pierwszeństwo przed plikiem. Gdy nie odpowiada, serwer NIE startuje,
+// żeby pustym stanem nie nadpisać kont.
+async function loadRemote() {
+  if (!REMOTE) return;
+  const packed = await redis(['GET', REDIS_KEY]);
+  if (!packed) {
+    if (Object.keys(accountsStore).length) await pushRemote();
+    return;
+  }
+  const parsed = JSON.parse(zlib.gunzipSync(Buffer.from(packed, 'base64')).toString('utf8'));
+  for (const k of Object.keys(accountsStore)) delete accountsStore[k];
+  for (const [k, v] of Object.entries(parsed)) if (isPlainObj(v)) accountsStore[k] = v;
+}
+
 function flushSave() {
   if (!saveDirty) return;
   saveDirty = false;
@@ -211,6 +262,7 @@ function flushSave() {
       try { fs.copyFileSync(ACCOUNTS_FILE, ACCOUNTS_FILE + '.bak'); } catch {}
     }
     fs.renameSync(tmp, ACCOUNTS_FILE); // zapis atomowy
+    if (REMOTE) pushRemote();
   } catch (err) {
     saveDirty = true;
     console.error('[accounts] zapis nie powiódł się:', err.message);
@@ -223,7 +275,7 @@ function scheduleSave() {
   saveTimer = setTimeout(() => {
     saveTimer = null;
     flushSave();
-  }, 1500);
+  }, SAVE_DELAY_MS);
 }
 
 const accountsStore = loadAccountsStore();
@@ -510,12 +562,7 @@ function clampProgress(prev, next, elapsedMs) {
     }
   }
   out.cash = Math.min(out.cash, prev.cash + gained + boatRefund);
-  // Nowe totemy tylko wtedy, gdy ubyło za nie gotówki.
-  let totemCost = 0;
-  for (const [id, info] of Object.entries(TOTEM_INFO)) {
-    totemCost += Math.max(0, ((out.totems || {})[id] || 0) - ((prev.totems || {})[id] || 0)) * info.price;
-  }
-  if (totemCost > prev.cash + gained + boatRefund - out.cash) out.totems = prev.totems || {};
+  out.totems = prev.totems || {}; // zmienia je tylko buy_totem / use_totem
   out.essence = Math.min(out.essence, Math.floor((prev.essence || 0) + GAIN_BASE_ESSENCE + sec * GAIN_PER_SEC_ESSENCE));
   const maxEnchLvls = enchantTotal(prev.rodEnchants) + GAIN_BASE_ENCHANT_LVLS + Math.floor(sec / GAIN_SEC_PER_ENCHANT_LVL);
   if (enchantTotal(out.rodEnchants) > maxEnchLvls) out.rodEnchants = prev.rodEnchants || {};
@@ -823,6 +870,10 @@ function handleAccountAuth(client, msg) {
       sendJson(client, { type: 'account_error', reason: 'pin_required' });
       return;
     }
+    if (isBadName(requested)) {
+      sendJson(client, { type: 'account_error', reason: 'invalid_name' });
+      return;
+    }
     entry = { grantedTitles: [], profile: null, updatedAt: Date.now() };
     setPin(entry, pin);
   }
@@ -832,6 +883,9 @@ function handleAccountAuth(client, msg) {
   const prev = entry.profile ? sanitizeProfile(entry.profile, key, opts) : null;
   const incoming = sanitizeProfile(msg.profile, key, opts);
   const merged = sanitizeProfile(mergeProfile(prev, incoming, entry.updatedAt), key, opts);
+
+  // Przy logowaniu liczy się tytuł zapisany na serwerze, nie stary z przeglądarki
+  if (prev) merged.activeTitle = prev.activeTitle;
 
   entry.profile = merged;
   entry.grantedTitles = Array.isArray(entry.grantedTitles) ? entry.grantedTitles : [];
@@ -939,7 +993,9 @@ function handleTerminal(client, msg) {
 
   const parts = String(msg.line || '').trim().slice(0, 100).split(/\s+/);
   const cmd = parts.shift().toLowerCase();
-  if (cmd !== '/dodajadmin' && cmd !== '/usunadmin' && cmd !== '/ustawtoken') return reply(false, 'Nieznana komenda. Wpisz /pomoc');
+  const known = ['/dodajadmin', '/usunadmin', '/ustawtoken', '/wycisz', '/odcisz', '/usunkonto'];
+  if (!known.includes(cmd)) return reply(false, 'Nieznana komenda. Wpisz /pomoc');
+  if (!TERMINAL_PASSWORD) return reply(false, 'Terminal wyłączony: ustaw TERMINAL_PASSWORD na serwerze.');
 
   const ipKey = 'term:' + client.ip;
   if (isLimited(ipKey)) return reply(false, 'Zbyt wiele prób. Odczekaj 10 minut.');
@@ -950,7 +1006,7 @@ function handleTerminal(client, msg) {
   }
 
   if (cmd === '/ustawtoken') {
-    const token = parts.join(' ') || 'moj_tajny_token';
+    const token = parts.join(' ');
     if (token.length < 8 || /\s/.test(token)) return reply(false, 'Token: min. 8 znaków, bez spacji.');
     try {
       fs.writeFileSync(TOKEN_FILE, token, 'utf8');
@@ -960,6 +1016,28 @@ function handleTerminal(client, msg) {
     ADMIN_TOKEN = token;
     for (const c of clients.values()) c.isAdmin = false; // stary token przestaje działać
     return reply(true, 'Token admina zapisany. Zaloguj się do panelu nowym tokenem (po odświeżeniu strony).');
+  }
+
+  if (cmd === '/wycisz' || cmd === '/odcisz' || cmd === '/usunkonto') {
+    const minutes = cmd === '/wycisz' ? Math.floor(num(parts.shift(), 1, 43200, 0)) : 0;
+    if (cmd === '/wycisz' && !minutes) return reply(false, 'Użycie: /wycisz <hasło> <minuty> <nick>');
+    const name = cleanName(parts.join(' '));
+    const target = name && findTargetKey(name);
+    if (!target) return reply(false, 'Nie ma takiego konta.');
+    if (cmd === '/usunkonto') {
+      delete accountsStore[target];
+      for (const c of clients.values()) {
+        if (c.authedAccount !== target) continue;
+        c.authedAccount = null;
+        c.isAdmin = false;
+        sendJson(c, { type: 'account_error', reason: 'deleted' }); // gra wraca do menu, bez auto-logowania
+      }
+      scheduleSave();
+      return reply(true, `Usunięto konto ${target}.`);
+    }
+    accountsStore[target].mutedUntil = minutes ? Date.now() + minutes * 60000 : 0;
+    scheduleSave();
+    return reply(true, minutes ? `Wyciszono ${target} na ${minutes} min.` : `Odciszono ${target}.`);
   }
 
   const wanted = cleanName(parts.join(' ')) || client.authedAccount;
@@ -978,6 +1056,23 @@ function handleTerminal(client, msg) {
   return reply(true, add ? `Dodano panel admina dla konta ${key}.` : `Odebrano panel admina kontu ${key}.`);
 }
 
+function handleBuyTotem(client, msg) {
+  const entry = client.authedAccount && accountsStore[client.authedAccount];
+  const id = String(msg.totemId || '');
+  if (!entry || !entry.profile || !TOTEM_IDS.has(id)) return;
+  const { price } = TOTEM_INFO[id];
+  const prof = entry.profile;
+  const totems = { ...(prof.totems || {}) };
+  const ok = prof.cash >= price && (totems[id] || 0) < 99;
+  if (ok) {
+    prof.cash -= price;
+    totems[id] = (totems[id] || 0) + 1;
+    prof.totems = totems;
+    scheduleSave();
+  }
+  sendJson(client, { type: 'totem_bought', ok, totems, cash: prof.cash });
+}
+
 function handleUseTotem(client, msg) {
   const entry = client.authedAccount && accountsStore[client.authedAccount];
   const id = String(msg.totemId || '');
@@ -993,7 +1088,7 @@ function handleUseTotem(client, msg) {
   eventExpiresAt = Date.now() + info.ms;
   sendJson(client, { type: 'totem_used', totems });
   broadcastJson({ type: 'world_event', eventId: worldEvent, autoSpawned: false });
-  broadcastJson({ type: 'chat', nick: 'SERWER', text: `${client.state.nick || 'Gracz'} użył Wrath Totem – Gniew Otchłani na 5 minut!` });
+  broadcastJson({ type: 'chat', nick: 'SERWER', text: `${client.state.nick || 'Gracz'} użył ${info.name} – ${info.weather} na 5 minut!` });
 }
 
 function handleAdminAuth(client, msg) {
@@ -1035,6 +1130,9 @@ function handleMessage(client, rawText) {
     case 'state':
       handleState(client, msg);
       return;
+    case 'buy_totem':
+      handleBuyTotem(client, msg);
+      return;
     case 'use_totem':
       handleUseTotem(client, msg);
       return;
@@ -1055,6 +1153,8 @@ function handleMessage(client, rawText) {
       if (!unlocked.has(titleId)) return;
       client.state.activeTitle = titleId;
       entry.profile.activeTitle = titleId;
+      // OG/ADMIN wybrane przez zalogowanego admina zostają na koncie (po ponownym logowaniu isAdmin jest false)
+      if (meta.adminOnly) entry.grantedTitles = Array.from(new Set([...(entry.grantedTitles || []), titleId]));
       scheduleSave();
       sendJson(client, { type: 'title_updated', activeTitle: titleId, unlockedTitles: Array.from(unlocked) });
       broadcastJson({ type: 'players_list', players: serializePlayersList(), dayTime: worldDayTime });
@@ -1063,10 +1163,17 @@ function handleMessage(client, rawText) {
     case 'chat': {
       const now = Date.now();
       if (now - (client.lastChatAt || 0) < CHAT_MIN_INTERVAL_MS) return;
-      const text = String(msg.text || '').trim().slice(0, 140);
-      if (!text) return;
+      const raw = String(msg.text || '').trim().slice(0, 140);
+      if (!raw) return;
       client.lastChatAt = now;
-      broadcastJson({ type: 'chat', nick: client.state.nick || 'Gracz', text }, client.id);
+      const tell = (text) => sendJson(client, { type: 'chat', nick: 'SERWER', text });
+      const account = client.authedAccount && accountsStore[client.authedAccount];
+      if (!account) return tell('Zaloguj się, aby pisać na czacie.');
+      if (account.mutedUntil > now) return tell(`Masz wyciszony czat jeszcze przez ${Math.ceil((account.mutedUntil - now) / 60000)} min.`);
+      if (raw === client.lastChatText && now - client.lastChatTextAt < 15000) return tell('Nie powtarzaj tej samej wiadomości.');
+      client.lastChatText = raw;
+      client.lastChatTextAt = now;
+      broadcastJson({ type: 'chat', nick: client.state.nick || 'Gracz', text: censor(raw) }, client.id);
       return;
     }
     default:
@@ -1080,7 +1187,7 @@ function handleMessage(client, rawText) {
     console.log('[admin] restart serwera');
     if (saveTimer) clearTimeout(saveTimer);
     flushSave(); // najpierw zapis kont
-    setTimeout(() => process.exit(42), 300); // kod 42 = start.js uruchamia serwer ponownie
+    remoteQueue.then(() => setTimeout(() => process.exit(42), 300)); // kod 42 = start.js uruchamia serwer ponownie
   } else if (msg.type === 'admin_set_time') {
     worldDayTime = ((num(msg.dayTime, -1e6, 1e6, 0) % 1) + 1) % 1;
     broadcastJson({ type: 'world_time', dayTime: worldDayTime });
@@ -1235,7 +1342,7 @@ server.on('upgrade', (req, socket) => {
 
   sendJson(client, {
     type: 'welcome',
-    totems: true,
+    totems: 3,
     selfId: id,
     titles: SERVER_TITLES,
     dayTime: worldDayTime,
@@ -1380,15 +1487,20 @@ setInterval(() => {
   }
 }, 1000);
 
-function shutdown() {
+async function shutdown() {
   if (saveTimer) clearTimeout(saveTimer);
   flushSave();
+  await remoteQueue;
   process.exit(0);
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
-server.listen(PORT, HOST, () => {
+loadRemote().then(() => server.listen(PORT, HOST, () => {
+  console.log(`[accounts] zapis: ${REMOTE ? 'Upstash + plik' : 'tylko plik'}`);
   console.log(`Cast & Catch server running on http://${HOST}:${PORT} (ws://${HOST}:${PORT})`);
   if (!ADMIN_TOKEN) console.warn('[admin] ADMIN_TOKEN nie ustawiony – panel admina wyłączony.');
+})).catch((err) => {
+  console.error('[accounts] nie można wczytać kont z Upstash:', err.message);
+  process.exit(1);
 });

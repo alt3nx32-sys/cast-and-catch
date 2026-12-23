@@ -176,6 +176,7 @@
           window.addEventListener('pagehide', () => { try { saveState(); } catch {} });
         }
         drawWorld(nowSec);
+        drawMinimap(nowSec);
         updateTalk();
         requestAnimationFrame(tick);
       }

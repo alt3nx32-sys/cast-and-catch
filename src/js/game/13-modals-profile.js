@@ -107,7 +107,11 @@
         none: ['BRAK', 'NONE'], cap: ['CZAPKA', 'CAP'], crown: ['KORONA', 'CROWN'], bucket: ['KAPELUSZ RYBAKA', 'BUCKET HAT'],
         straw: ['SŁOMKOWY', 'STRAW HAT'], beanie: ['CZAPKA ZIMOWA', 'BEANIE'], captain: ['KAPITAŃSKA', 'CAPTAIN'],
         glow: ['BLASK', 'GLOW'], ring: ['PIERŚCIEŃ', 'RING'], sparkle: ['ISKRY', 'SPARKLE'], bubbles: ['BAŃKI', 'BUBBLES'],
-        jacket: ['KURTKA', 'JACKET'], vest: ['KAMIZELKA', 'VEST'], raincoat: ['PŁASZCZ', 'RAINCOAT'], hoodie: ['BLUZA', 'HOODIE']
+        jacket: ['KURTKA', 'JACKET'], vest: ['KAMIZELKA', 'VEST'], raincoat: ['PŁASZCZ', 'RAINCOAT'], hoodie: ['BLUZA', 'HOODIE'],
+        pirate: ['PIRACKI', 'PIRATE'], wizard: ['CZARODZIEJ', 'WIZARD'], cowboy: ['KOWBOJSKI', 'COWBOY'],
+        headphones: ['SŁUCHAWKI', 'HEADPHONES'], catears: ['KOCIE USZY', 'CAT EARS'],
+        hearts: ['SERCA', 'HEARTS'], fire: ['OGIEŃ', 'FIRE'], snow: ['ŚNIEG', 'SNOW'],
+        suit: ['GARNITUR', 'SUIT'], stripes: ['PASKI', 'STRIPES']
       };
       function skinName(id) { const n = SKIN_NAMES[id]; return n ? (state.lang === 'en' ? n[1] : n[0]) : id; }
 

@@ -38,6 +38,11 @@
     #hud-top      { top: calc(var(--st) + 8px); left: calc(var(--sl) + 8px); right: calc(var(--sr) + 8px); }
     #quest-hud    { top: calc(var(--st) + 52px); right: calc(var(--sr) + 8px); }
     #compass-hud  { top: calc(var(--st) + 52px); left: calc(var(--sl) + 8px); }
+    #minimap      { position: fixed; z-index: 20; top: calc(var(--st) + 124px); left: calc(var(--sl) + 8px); width: 180px; cursor: pointer; }
+    #minimap.big  { width: min(560px, 92vw); z-index: 24; }
+    body.compact #minimap { top: calc(var(--st) + 64px); width: 118px; }
+    body.compact.portrait #minimap { top: calc(var(--st) + 92px); }
+    body.compact #minimap.big { width: min(520px, 92vw); max-height: 70vh; object-fit: contain; }
     #gear-wrap    { bottom: calc(var(--sb) + 8px); left: calc(var(--sl) + 8px); }
     #chat-panel   { bottom: calc(var(--sb) + 84px); right: calc(var(--sr) + 8px); }
     #roblox-hotbar{ bottom: calc(var(--sb) + 8px); }

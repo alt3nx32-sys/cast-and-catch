@@ -1,3 +1,37 @@
+# v30: przygotowanie do publikacji
+
+- Usunięte domyślne hasła: ustaw `ADMIN_TOKEN` i `TERMINAL_PASSWORD`.
+- Trwały zapis kont w Upstash (`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`) lub `DATA_DIR`.
+- Czat: tylko zalogowani, filtr wulgaryzmów, blokada powtórek, `/wycisz`, `/odcisz`, `/usunkonto`.
+- Informacja o prywatności w menu.
+- Nowy plik `moderation.js` – wdróż go razem z `server.js` i `index2.html`.
+
+# v29: poprawki wysp
+
+- Nazwa strefy w HUD liczy się z aktualnego położenia wysp (bagna i kopalnia pokazywały „wioskę”, a części wioski bagna/kopalnię).
+- Pomosty na bagnach i w kopalni są rysowane tam, gdzie da się po nich chodzić.
+- Pomost Wyspy Run: dłuższy, z deskami i palami.
+- Wyspa z wejściem do jaskini: skały, trawa, kryształy, ścieżka.
+- Usunięty uskok w rogu wybrzeża głównej wyspy i cienkie żółte linie na morzu.
+- Wdróż razem `server.js` i nowy `index2.html`.
+
+# v27 + zawartość z paczki „kosmetyki”
+
+Po zmianach w `src/` uruchom `node build.js`. **Wdróż razem `server.js` i nowy `index2.html`.**
+
+- **Kosmetyki postaci:** czapki Pirat, Czarodziej, Kowboj, Słuchawki, Kocie uszy; stroje Garnitur i Paski; aury Serca, Ogień, Śnieg; 4 nowe kolory skina. Serwer (`server.js`) zna już nowe ID, więc nie są odrzucane przy zapisie.
+- **Minimapa** (`19b-minimap.js`): róg ekranu, klawisz **M** lub kliknięcie powiększa. Pokazuje wyspy, pomost, graczy online, Twoją zacumowaną łódź i Ciebie.
+- **Poprawione opisy kierunków:** bagna są na zachodzie, a Zgasła Latarnia na północy (kompas, zlecenie Kapitana, opis licencji, zlecenie q4).
+- **Tytuły (serwer):** przy logowaniu liczy się aktywny tytuł zapisany na serwerze; tytuły OG/ADMIN nadane przez admina zostają na koncie.
+- **Nie przeniesiono** z „kosmetyk”: wybór własnego serwera (komenda `/serwer`, adres lokalny), bo v27 usunęło go celowo (wymuszone połączenie z Render).
+- Plik serwera nazywa się teraz `server.js` (w paczce v27 był `server.js.js`).
+
+# Shiny Totem i pogoda Lśniące Niebo
+
+- Totemiarz sprzedaje **Shiny Totem** ($15 000).
+- Pogoda **Lśniące Niebo** (5 min, cały serwer, tylko z totemu): 2.5x luck, mutacja **Shiny** 2x $ (50% szans na połów).
+- Wdróż razem `server.js` i nowy `index2.html`.
+
 # v24: wymuszone połączenie, Totemiarz i pogoda Wrath
 
 - Gra łączy się zawsze z `wss://cast-and-catch.onrender.com`. Usunięte: tryb offline, pole adresu w oknie konta, komenda `/serwer`. Po zerwaniu połączenia gra wraca do menu i ponawia próbę co 3 s.

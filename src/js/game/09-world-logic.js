@@ -21,8 +21,8 @@
       }
 
       function getCurrentZoneKey() {
-        if (player.y < 10.6 * TILE && player.x > 13.5 * TILE && player.x < 35 * TILE) return 'zoneSwamp';
-        if (player.y > 23.4 * TILE && player.x > 13.5 * TILE && player.x < 35 * TILE) return 'zoneCanyon';
+        if (onBlob(SWAMP_ZONE, player.x, player.y)) return 'zoneSwamp';
+        if (inBox(CANYON_ZONE, player.x, player.y) || onBlob(CAVE_ISLE, player.x, player.y)) return 'zoneCanyon';
         if (isOnIsle(player.x, player.y, 1.08)) return 'zoneIsle';
         if (isOnIslet(player.x, player.y, 1.08)) return 'zoneIslet';
         if (isOnPier(player.x, player.y, SEA_PIER)) return 'zoneSeaPier';

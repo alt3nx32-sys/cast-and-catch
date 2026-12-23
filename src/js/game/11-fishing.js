@@ -65,7 +65,7 @@
           if (open && item.id === 'boot') w *= zone === 'deep' ? 0.1 : 0.25;
           if (zone === 'deep' && item.zone === 'sea') w *= 0.35;
           if (item.value >= 50) w *= 1 + rod.rarityBonus + lureBonus + levelLuckBonus + seaRarityBoost;
-          if (item.value >= 50) w *= evLuck; // Wrath: 3x szczęście na rzadkie okazy
+          if (item.value >= 50) w *= evLuck; // pogoda z totemu: więcej szczęścia na rzadkie okazy
           return { item, w };
         });
         const totalW = weighted.reduce((s, x) => s + x.w, 0);

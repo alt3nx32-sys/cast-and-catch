@@ -93,7 +93,8 @@
         storm: { id: 'storm', name: 'Sztorm', nameEn: 'Storm Surge', mult: 1.35, mutBoost: 0.25, waitMult: 0.7, tint: 'rgba(15, 23, 42, 0.28)', desc: 'Fisch event: błyskawiczne brania i silny hol.', descEn: 'Fisch event: fast bites and heavy pulls.' },
         blood_moon: { id: 'blood_moon', name: 'Krwawy Księżyc', nameEn: 'Blood Moon', mult: 2.1, mutBoost: 0.75, waitMult: 0.75, tint: 'rgba(225, 29, 72, 0.18)', desc: 'Fisch event: ekstremalne mnożniki i rzadkie łupy.', descEn: 'Fisch event: extreme multipliers and rare loot.' },
         // totemOnly: nie losuje się sama i admin jej nie włączy – tylko Wrath Totem
-        wrath: { id: 'wrath', name: 'Gniew Otchłani', nameEn: 'Abyssal Wrath', mult: 1.0, luck: 3, totemOnly: true, mutBoost: 0, waitMult: 1.0, tint: 'rgba(16, 120, 60, 0.24)', desc: 'Zielona otchłań: 3x szczęście i mutacja Wrath.', descEn: 'Green abyss: 3x luck and the Wrath mutation.' }
+        wrath: { id: 'wrath', name: 'Gniew Otchłani', nameEn: 'Abyssal Wrath', mult: 1.0, luck: 3, totemOnly: true, mutBoost: 0, waitMult: 1.0, tint: 'rgba(16, 120, 60, 0.24)', desc: 'Zielona otchłań: 3x szczęście i mutacja Wrath.', descEn: 'Green abyss: 3x luck and the Wrath mutation.' },
+        shiny: { id: 'shiny', name: 'Lśniące Niebo', nameEn: 'Shiny Skies', mult: 1.0, luck: 2.5, totemOnly: true, mutBoost: 0, waitMult: 1.0, tint: 'rgba(253, 230, 138, 0.12)', desc: 'Gwiazdy i blask: 2.5x szczęście i mutacja Shiny.', descEn: 'Stars and sparkles: 2.5x luck and the Shiny mutation.' }
       };
 
       const CATCH_ITEMS = {
@@ -129,12 +130,14 @@
         neon: { id: 'neon', name: 'Neonowa', nameEn: 'Neon', mult: 2.1, chance: 0.013, color: '#22d3ee' },
         void: { id: 'void', name: 'Otchłanna', nameEn: 'Void', mult: 3.0, chance: 0.0045, color: '#c084fc' },
         radiant: { id: 'radiant', name: 'Radiant', nameEn: 'Radiant', mult: 4.5, chance: 0.0015, color: '#fb7185' },
-        wrath: { id: 'wrath', name: 'Wrath', nameEn: 'Wrath', mult: 2.5, chance: 0.35, color: '#4ade80', eventOnly: 'wrath' }
+        wrath: { id: 'wrath', name: 'Wrath', nameEn: 'Wrath', mult: 2.5, chance: 0.35, color: '#4ade80', eventOnly: 'wrath' },
+        shiny: { id: 'shiny', name: 'Shiny', nameEn: 'Shiny', mult: 2.0, chance: 0.5, color: '#fde68a', eventOnly: 'shiny' }
       };
 
       // ---- Totemy (przywołują pogodę). Cena i czas – to samo w server.js (TOTEM_INFO) ----
       const TOTEMS = {
-        wrath_totem: { id: 'wrath_totem', name: 'Wrath Totem', price: 30000, eventId: 'wrath', minutes: 5, color: '#4ade80', desc: 'Przywołuje Gniew Otchłani na 5 minut: 3x szczęście i mutacja Wrath (2.5x $). Działa dla całego serwera.', descEn: 'Summons Abyssal Wrath for 5 minutes: 3x luck and the Wrath mutation (2.5x $). Affects the whole server.' }
+        wrath_totem: { id: 'wrath_totem', name: 'Wrath Totem', price: 30000, eventId: 'wrath', minutes: 5, color: '#4ade80', desc: 'Przywołuje Gniew Otchłani na 5 minut: 3x szczęście i mutacja Wrath (2.5x $). Działa dla całego serwera.', descEn: 'Summons Abyssal Wrath for 5 minutes: 3x luck and the Wrath mutation (2.5x $). Affects the whole server.' },
+        shiny_totem: { id: 'shiny_totem', name: 'Shiny Totem', price: 15000, eventId: 'shiny', minutes: 5, color: '#fde68a', desc: 'Przywołuje Lśniące Niebo na 5 minut: 2.5x szczęście i 50% szans na mutację Shiny (2x $). Działa dla całego serwera.', descEn: 'Summons Shiny Skies for 5 minutes: 2.5x luck and a 50% chance of the Shiny mutation (2x $). Affects the whole server.' }
       };
       function eventBonusLabel(ev) { return ev.luck ? `${ev.luck}x luck` : `${ev.mult}x`; }
 

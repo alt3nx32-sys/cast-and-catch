@@ -14,7 +14,7 @@
       // Wyspa Run: osobna wyspa na morzu (dostęp tylko promem od Kapitana). Dok po zachodniej stronie.
       const ENCHANT_ISLE = {
         col: 62.0, row: 18.0, rx: 3.9, ry: 3.0,
-        dock: { colStart: 57.3, colEnd: 58.5, row: 18.9, half: 0.36 }
+        dock: { colStart: 55.8, colEnd: 58.5, row: 18.9, half: 0.36 }
       };
       // Wyspa Zgasłej Latarni: mała wysepka daleko na wschodzie za Wyspą Run. Dostęp: LV.1 + zlecenie Kapitana (isleQuest).
       const ISLET = { col: 86.0, row: 18.0, rx: 10.0, ry: 8.0 };

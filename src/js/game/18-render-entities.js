@@ -348,6 +348,16 @@
           ctx.fillStyle = pal.trim;
           ctx.fillRect(x - 5.6, y + 11.6, 2.6, 2);
           ctx.fillRect(x + 3, y + 11.6, 2.6, 2);
+        } else if (outfit === 'suit') {
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(x - 8, y + 6 + breathe, 16, 8);
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath(); ctx.moveTo(x - 4, y + 6); ctx.lineTo(x + 4, y + 6); ctx.lineTo(x, y + 12); ctx.fill();
+          ctx.fillStyle = col;
+          ctx.fillRect(x - 0.9, y + 6, 1.8, 6);
+        } else if (outfit === 'stripes') {
+          ctx.fillStyle = '#f8fafc';
+          for (const dy of [6.5, 9.5, 12.5]) ctx.fillRect(x - 8, y + dy + breathe, 16, 1.5);
         } else if (outfit === 'raincoat') {
           ctx.fillStyle = pal.accent;
           ctx.fillRect(x - 0.7, y + 7, 1.4, 5.6);
@@ -467,6 +477,37 @@
           ctx.beginPath();
           ctx.arc(x, headTop - 1.2, 2.3, 0, Math.PI * 2);
           ctx.fill();
+        } else if (skin?.hat === 'pirate') {
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath(); ctx.moveTo(x - 11, headTop + 4); ctx.quadraticCurveTo(x, headTop - 11, x + 11, headTop + 4); ctx.quadraticCurveTo(x, headTop, x - 11, headTop + 4); ctx.fill();
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath(); ctx.arc(x, headTop - 1, 1.8, 0, Math.PI * 2); ctx.fill();
+        } else if (skin?.hat === 'wizard') {
+          ctx.fillStyle = '#6d28d9';
+          ctx.beginPath(); ctx.moveTo(x - 8, headTop + 3); ctx.lineTo(x + 2, headTop - 14); ctx.lineTo(x + 8, headTop + 3); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(x, headTop + 3, radius * 1.3, 2.4, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(x - 1, headTop - 4, 2.4, 2.4);
+        } else if (skin?.hat === 'cowboy') {
+          ctx.fillStyle = '#92400e';
+          ctx.beginPath(); ctx.ellipse(x, headTop + 3.4, radius * 1.6, 3, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillRect(x - 5.5, headTop - 4, 11, 7);
+          ctx.fillStyle = '#451a03';
+          ctx.fillRect(x - 5.5, headTop + 0.6, 11, 1.6);
+        } else if (skin?.hat === 'headphones') {
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(x, y - 1, radius + 1, Math.PI, 0); ctx.stroke();
+          ctx.fillStyle = col;
+          ctx.fillRect(x - radius - 2.5, y - 3, 4, 7);
+          ctx.fillRect(x + radius - 1.5, y - 3, 4, 7);
+        } else if (skin?.hat === 'catears') {
+          for (const d of [-1, 1]) {
+            for (const [fill, k] of [[hairColor, 1], ['#f9a8d4', 0.55]]) {
+              ctx.fillStyle = fill;
+              ctx.beginPath(); ctx.moveTo(x + d * (5 - 3.5 * k), headTop + 1); ctx.lineTo(x + d * 6.5, headTop + 1 - 8 * k); ctx.lineTo(x + d * (5 + 3.5 * k), headTop + 2); ctx.fill();
+            }
+          }
         } else if (skin?.hat === 'captain') {
           ctx.fillStyle = '#f8fafc';
           ctx.strokeStyle = '#94a3b8';
@@ -505,6 +546,27 @@
             ctx.closePath();
             ctx.fill();
           }
+        }
+
+        // Cząsteczki aur: serca, ogień, śnieg
+        if (['hearts', 'fire', 'snow'].includes(skin?.aura)) {
+          for (let i = 0; i < 6; i++) {
+            const ph = (tt * 0.0004 + i / 6 + seed) % 1;
+            const ax = x + Math.sin(i * 2.4 + tt * 0.0015) * (radius + 6);
+            const ay = skin.aura === 'snow' ? y - radius - 12 + ph * 34 : y + 10 - ph * 32;
+            ctx.globalAlpha = 1 - ph * 0.8;
+            ctx.fillStyle = skin.aura === 'hearts' ? '#fb7185' : (skin.aura === 'fire' ? (i % 2 ? '#f97316' : '#facc15') : '#f8fafc');
+            ctx.beginPath();
+            if (skin.aura === 'hearts') {
+              ctx.arc(ax - 1.2, ay, 1.5, 0, Math.PI * 2);
+              ctx.arc(ax + 1.2, ay, 1.5, 0, Math.PI * 2);
+              ctx.moveTo(ax - 2.6, ay + 0.5); ctx.lineTo(ax + 2.6, ay + 0.5); ctx.lineTo(ax, ay + 3.6);
+            } else {
+              ctx.arc(ax, ay, skin.aura === 'fire' ? 2.6 * (1 - ph * 0.6) : 1.4, 0, Math.PI * 2);
+            }
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
         }
 
         // Wędka i ręce na wierzchu, żeby było widać chwyt
