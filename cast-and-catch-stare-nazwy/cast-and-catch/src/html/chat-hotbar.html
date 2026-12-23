@@ -1,0 +1,50 @@
+    <!-- Czat multiplayera -->
+    <div id="chat-panel" class="fixed z-20 glass rounded-xl w-[min(88vw,260px)] overflow-hidden text-xs">
+      <div class="px-3 py-1.5 border-b border-slate-700/70 flex items-center justify-between">
+        <span id="chat-title" class="mono text-[10px] font-bold text-sky-300">CZAT</span>
+        <button id="btn-chat-toggle" type="button" class="mono text-[10px] text-slate-400 hover:text-white">_</button>
+      </div>
+      <div id="chat-body" class="p-2.5 space-y-2">
+        <div id="chat-messages" class="h-24 overflow-y-auto space-y-1 text-[11px] pr-1"></div>
+        <form id="chat-form" class="flex gap-1.5">
+          <input id="chat-input" type="text" maxlength="140" placeholder="Napisz wiadomość..." class="flex-1 min-w-0 rounded-lg bg-slate-900/90 border border-slate-700 px-2.5 py-1.5 text-[11px] text-white focus:outline-none focus:border-sky-400" />
+          <button id="chat-send-btn" type="submit" class="btn-pill px-2.5 py-1.5 rounded-lg bg-sky-500/20 border border-sky-400/45 text-sky-200 mono text-[10px] font-semibold">WYŚLIJ</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Hotbar -->
+    <div id="roblox-hotbar" class="fixed left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 sm:gap-1.5 px-2 py-1.5 rounded-xl glass">
+      <button id="hotbar-slot-0" type="button" class="btn-pill relative hb-slot w-12 h-12 sm:w-14 sm:h-14 rounded-lg bg-amber-500/15 border border-amber-400/55 px-1.5 py-1 flex flex-col justify-between text-left">
+        <div class="flex items-center justify-between gap-1">
+          <span class="mono text-[10px] font-bold text-amber-200">1</span>
+          <span id="hotbar-rod-dot" class="w-2 h-2 rounded-full bg-slate-200"></span>
+        </div>
+        <div id="hotbar-rod-name" class="text-[10px] sm:text-[11px] font-semibold text-white truncate leading-tight">Polowa</div>
+        <div id="hotbar-rod-stats" class="mono text-[9px] text-sky-300 truncate">S1·K2·Sz0</div>
+      </button>
+      <button id="hotbar-slot-1" type="button" class="btn-pill relative hb-slot w-12 h-12 sm:w-14 sm:h-14 rounded-lg bg-slate-800/75 border border-slate-700/75 px-1.5 py-1 flex flex-col justify-between text-left"></button>
+      <button id="hotbar-slot-2" type="button" class="btn-pill relative hb-slot w-12 h-12 sm:w-14 sm:h-14 rounded-lg bg-slate-800/75 border border-slate-700/75 px-1.5 py-1 flex flex-col justify-between text-left"></button>
+      <button id="hotbar-slot-3" type="button" class="btn-pill relative hb-slot w-12 h-12 sm:w-14 sm:h-14 rounded-lg bg-slate-800/75 border border-slate-700/75 px-1.5 py-1 flex flex-col justify-between text-left"></button>
+      <button id="hotbar-slot-4" type="button" class="btn-pill relative hb-slot w-12 h-12 sm:w-14 sm:h-14 rounded-lg bg-slate-800/75 border border-slate-700/75 px-1.5 py-1 flex flex-col justify-between text-left"></button>
+    </div>
+
+    <!-- Podpowiedź interakcji [E] -->
+    <div id="interact-prompt" class="hidden pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 glass rounded-full px-3 py-1 text-[11px] mono text-amber-200 border border-amber-300/40 max-w-[92vw] text-center"></div>
+
+    <!-- Pasek minigiery -->
+    <div id="reel-minigame" class="hidden pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 glass rounded-xl px-3 py-2 w-[min(92vw,300px)] space-y-1.5 border border-sky-400/35">
+      <div class="flex items-center justify-between text-xs mono">
+        <span id="minigame-label" class="font-bold text-sky-300">BRANIE!</span>
+        <span id="minigame-hint" class="text-amber-300">LPM / [SPACJA]</span>
+      </div>
+      <div id="minigame-sub" class="text-[11px] text-slate-300">Zatnij w zielonym polu</div>
+      <div class="relative h-4 rounded-full bg-slate-900/95 border border-slate-700 overflow-hidden">
+        <div id="sweet-spot" class="absolute top-0 bottom-0 bg-emerald-500/45 border-x border-emerald-300"></div>
+        <div id="reel-marker" class="absolute top-0 bottom-0 w-1.5 -translate-x-1/2 bg-amber-300 shadow-[0_0_8px_rgba(253,224,71,0.9)]"></div>
+      </div>
+    </div>
+
+    <!-- Komunikat toast -->
+    <div id="toast" class="hidden pointer-events-none fixed left-1/2 -translate-x-1/2 z-30 glass rounded-lg px-3 py-1.5 text-[11px] mono text-slate-100 border border-slate-600/50 text-center max-w-[92vw]"></div>
+

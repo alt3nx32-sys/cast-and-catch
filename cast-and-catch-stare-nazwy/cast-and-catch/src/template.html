@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#071018" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>CAST &amp; CATCH — FIXED 4 (Halt3n Admin)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+{{include css/style.css}}
+  </style>
+</head>
+<body>
+  <div id="stage-wrap">
+    <canvas id="game-canvas"></canvas>
+
+{{include html/hud.html}}
+{{include html/chat-hotbar.html}}
+{{include html/touch-controls.html}}
+{{include html/menus-modals.html}}
+{{include html/terminal.html}}
+{{include html/main-menu.html}}
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+{{include-dir js/game}}
+    })();
+  
+{{include-dir js/addons}}
+</script>
+</body>
+</html>
+cast_and_catch_lvl_rods_xp_8.html
+Wyświetlam cast_and_catch_lvl_rods_xp_8.html.

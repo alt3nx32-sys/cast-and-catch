@@ -1,0 +1,11 @@
+    <!-- Terminal komend (klawisz ~) -->
+    <div id="terminal-panel" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-40 glass rounded-2xl w-[min(92vw,460px)] overflow-hidden text-xs mono">
+      <div class="px-3 py-2 border-b border-slate-700/70 flex items-center justify-between">
+        <span class="font-bold text-emerald-300">TERMINAL</span>
+        <button id="terminal-close" type="button" class="text-slate-400 hover:text-white">[ESC]</button>
+      </div>
+      <div id="terminal-output" class="h-40 overflow-y-auto p-3 space-y-1 text-[11px]"></div>
+      <form id="terminal-form" class="border-t border-slate-700/70 p-2">
+        <input id="terminal-input" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Wpisz komendę, np. /pomoc" class="w-full rounded-lg bg-slate-950/90 border border-slate-700 px-2.5 py-2 text-[11px] text-white focus:outline-none focus:border-emerald-400" />
+      </form>
+    </div>
