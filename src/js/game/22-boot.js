@@ -1,0 +1,10 @@
+      applyViewTransform();
+      applyUiMode();
+      resizeCanvas();
+      renderChat();
+      cam.x = Math.max(0, player.x - (stageWrap.clientWidth / VIEW_ZOOM) * 0.5);
+      cam.y = Math.max(0, player.y - (stageWrap.clientHeight / VIEW_ZOOM) * 0.5);
+      renderHud();
+      renderMainMenu();
+      pingServer();
+      requestAnimationFrame(tick);

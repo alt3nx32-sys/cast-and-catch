@@ -1,0 +1,56 @@
+    <!-- Ekran startowy Main Menu -->
+    <div id="main-menu-overlay" class="mm-bg fixed inset-0 z-50 flex items-center justify-center p-3 overflow-y-auto">
+      <div class="mm-sky" aria-hidden="true"><span class="mm-sun"></span></div>
+      <div class="mm-sea" aria-hidden="true"><i></i><i></i><i></i></div>
+      <span class="mm-fish mm-fish-a" aria-hidden="true">🐟</span>
+      <span class="mm-fish mm-fish-b" aria-hidden="true">🐠</span>
+      <span class="mm-fish mm-fish-c" aria-hidden="true">🐋</span>
+
+      <div id="mm-card" class="mm-card w-full max-w-md my-auto space-y-3.5">
+        <div class="flex items-center justify-between gap-3">
+          <div id="mm-badge" class="mono text-[10px] uppercase tracking-widest text-sky-300">MAIN MENU</div>
+          <button id="mm-lang-btn" type="button" class="btn-pill px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-600/70 text-xs mono text-sky-200">LANGUAGE: EN</button>
+        </div>
+
+        <div class="text-center py-1">
+          <div class="mm-logo-ico" aria-hidden="true">🎣</div>
+          <h1 class="mm-logo">CAST <span>&amp;</span> CATCH</h1>
+          <p id="mm-tagline" class="mono text-[11px] text-emerald-300 mt-1">FISHING · BOATS · ENCHANTS · ISLANDS</p>
+          <p id="mm-subtitle" class="text-xs text-slate-400 mt-1.5">Choose your account and server, then head to the island.</p>
+        </div>
+
+        <!-- Kontynuuj jako zapisane konto -->
+        <div id="mm-continue" class="mm-continue hidden">
+          <div class="min-w-0">
+            <div id="mm-continue-label" class="mono text-[10px] text-emerald-300">WELCOME BACK</div>
+            <div id="mm-continue-name" class="font-bold text-white text-base truncate">—</div>
+            <div id="mm-continue-stats" class="mono text-[11px] text-slate-300">LV.1 · $0</div>
+          </div>
+          <div class="mm-continue-ico" aria-hidden="true">⚓</div>
+        </div>
+
+        <!-- Logowanie / Konto -->
+        <div class="rounded-xl bg-slate-950/55 border border-slate-700/70 p-3 space-y-2.5 text-xs">
+          <div id="mm-account-title" class="mono text-[11px] font-bold text-sky-300">LOGIN / ACCOUNT</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="mm-acc-name" id="mm-acc-name-label" class="block mono text-[10px] text-slate-400 mb-1">ACCOUNT NAME</label>
+              <input id="mm-acc-name" type="text" maxlength="16" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 px-3 py-2.5 text-sm mono text-white focus:outline-none focus:border-sky-400" />
+            </div>
+            <div>
+              <label for="mm-acc-pin" id="mm-acc-pin-label" class="block mono text-[10px] text-slate-400 mb-1">PIN (optional)</label>
+              <input id="mm-acc-pin" type="password" maxlength="8" class="w-full rounded-xl bg-slate-950/90 border border-slate-700 px-3 py-2.5 text-sm mono text-white focus:outline-none focus:border-sky-400" />
+            </div>
+          </div>
+          <div id="mm-saved-accounts" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Główne przyciski -->
+        <div class="space-y-2">
+          <button id="mm-enter-game" type="button" class="mm-play btn-pill w-full">▶ ENTER GAME</button>
+          <div id="mm-server-status" class="mm-status" data-state="checking"><span class="mm-dot"></span><span id="mm-status-text">…</span></div>
+        </div>
+
+        <div id="mm-tip" class="mm-tip">💡 —</div>
+      </div>
+    </div>
