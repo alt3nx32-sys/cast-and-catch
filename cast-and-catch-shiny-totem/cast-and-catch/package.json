@@ -1,0 +1,15 @@
+{
+  "name": "cast-and-catch-server",
+  "version": "1.0.0",
+  "description": "Zero-dependency Node.js HTTP + WebSocket server for Cast & Catch",
+  "main": "server.js",
+  "scripts": {
+    "start": "node start.js",
+    "dev": "node --watch server.js",
+    "build": "node build.js",
+    "build:watch": "node build.js --watch"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

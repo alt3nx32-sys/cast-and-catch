@@ -1,0 +1,70 @@
+    <!-- Menu pod zębatką -->
+    <div id="gear-wrap" class="fixed z-20 flex flex-col items-start gap-2">
+      <div id="gear-menu" class="hidden glass rounded-xl p-1.5 w-56 space-y-1 text-[11px] mono">
+        <button id="btn-main-menu" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-sky-500/15 border border-sky-400/45 text-sky-200">MAIN MENU</button>
+        <button id="btn-profile" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-fuchsia-500/15 border border-fuchsia-400/45 text-fuchsia-200">PROFIL &amp; TYTUŁY</button>
+        <button id="btn-admin" type="button" class="hidden btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-rose-500/20 border border-rose-400/60 text-rose-200 font-bold">ADMIN PANEL</button>
+        <button id="btn-terminal" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-emerald-200">[~] TERMINAL</button>
+        <button id="btn-account" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-400/45 text-emerald-200">KONTO &amp; SERWER</button>
+        <button id="btn-inv" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-slate-100">[Q] EKWIPUNEK</button>
+        <button id="btn-licenses" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/45 text-amber-200">[L] LICENCJE</button>
+        <button id="btn-bestiary" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-amber-200">[B] BESTIARIUM</button>
+        <button id="btn-players" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-slate-100">GRACZE ONLINE [TAB]</button>
+        <button id="btn-fps" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-emerald-200">LICZNIK FPS: WYŁ.</button>
+        <button id="btn-touch" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-emerald-200">STEROWANIE DOTYKOWE: AUTO</button>
+        <button id="btn-music" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-amber-200">🎵 MUZYKA</button>
+        <button id="btn-skin" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-slate-100">NICK I SKIN</button>
+        <button id="btn-lang" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-sky-200">JĘZYK / LANG: PL</button>
+        <button id="btn-sound" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-slate-100">AUDIO: ON</button>
+        <button id="btn-tilt" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-slate-100">WIDOK: 2D</button>
+        <button id="btn-center" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-slate-100">KEEP PLAYER CENTER: ON</button>
+        <button id="btn-full" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/70 text-slate-100">[F] PEŁNY EKRAN</button>
+        <button id="btn-home" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-amber-950/60 border border-amber-500/40 text-amber-200">🏝️ AWARYJNY POWRÓT</button>
+        <button id="btn-reset" type="button" class="btn-pill w-full text-left px-2.5 py-1.5 rounded-lg bg-rose-950/60 border border-rose-500/35 text-rose-200 hover:bg-rose-900/70">RESET POSTĘPU</button>
+      </div>
+
+      <button id="btn-gear" type="button" aria-label="Opcje" class="btn-pill glass rounded-lg px-2.5 py-1.5 mono text-[11px] font-semibold text-slate-100 flex items-center gap-1.5">
+        <span class="text-sm leading-none">⚙</span>
+        <span id="lbl-gear">OPCJE</span>
+      </button>
+    </div>
+
+    <!-- Tabela graczy pod TAB -->
+    <div id="tab-scoreboard" class="hidden fixed inset-0 z-30 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+      <div id="tab-card" class="glass rounded-xl w-full max-w-2xl overflow-hidden border border-sky-400/35 max-h-[90dvh] overflow-y-auto">
+        <div class="px-5 py-3 border-b border-slate-700/70 flex items-center justify-between">
+          <div class="mono text-xs font-bold text-sky-300">GRACZE ONLINE [TAB]</div>
+          <div id="tab-time-lbl" class="mono text-[11px] text-amber-300">☀ DZIEŃ</div>
+        </div>
+        <div class="p-4 overflow-x-auto">
+          <table class="w-full text-left text-xs mono">
+            <thead>
+              <tr class="text-slate-400 border-b border-slate-800">
+                <th class="py-1.5 pr-3">#</th>
+                <th class="py-1.5 pr-3">GRACZ</th>
+                <th class="py-1.5 pr-3">TYTUŁ</th>
+                <th class="py-1.5 pr-3">LV</th>
+                <th class="py-1.5 pr-3">STREFA</th>
+                <th class="py-1.5 text-right">ZAROBEK</th>
+              </tr>
+            </thead>
+            <tbody id="tab-scoreboard-body" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Okno modalne NPC / Ekwipunku / Licencji / Bestiarium / Profilu / Konta -->
+    <div id="npc-modal" class="hidden fixed inset-0 z-40 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+      <div id="npc-modal-card" class="glass rounded-xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-700/70 flex items-center justify-between gap-3">
+          <div>
+            <div id="npc-modal-role" class="mono text-[10px] uppercase tracking-wider text-sky-400">STANOWISKO</div>
+            <h2 id="npc-modal-title" class="text-sm font-bold text-white">Tytuł</h2>
+          </div>
+          <button id="btn-close-modal" type="button" aria-label="Zamknij" class="btn-pill px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs mono text-slate-200">[ESC]</button>
+        </div>
+        <div id="npc-modal-body" class="p-3.5 overflow-y-auto space-y-2.5 text-xs"></div>
+      </div>
+    </div>
+
