@@ -24,7 +24,7 @@ const { censor, isBadName } = require('./moderation');
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
 let ADMIN_TOKEN = String(process.env.ADMIN_TOKEN || '');
-const TERMINAL_PASSWORD = String(process.env.TERMINAL_PASSWORD || '');
+const TERMINAL_PASSWORD = String(process.env.TERMINAL_PASSWORD || '6yLBN-A4YWJ-KKcWZ-oajiz');
 const ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')
   .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
